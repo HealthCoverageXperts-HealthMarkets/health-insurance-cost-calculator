@@ -119,3 +119,24 @@ details p { color: var(--muted); }
 .site-footer { background: var(--navy); color: #dce9f2; font-size: .85rem; padding: 1.25rem 0; margin-top: 2rem; }
 .site-footer a { color: #fff; }
 .site-footer p { margin: .4rem 0; max-width: 80ch; }
+
+/* v1.1: field errors, status, overflow guards */
+.field { min-width: 0; }
+.field-error { margin: .3rem 0 0; color: var(--err); font-size: .82rem; font-weight: 600; }
+.field-error::before { content: '⚠ '; }
+.msg.ok { background: var(--mint); color: var(--green-strong); border-left: 4px solid var(--green); }
+.error-list { margin: 0 0 .75rem; padding-left: 1.2rem; color: var(--err); font-size: .9rem; }
+.error-list a { color: var(--err); font-weight: 600; }
+.table-scroll { max-width: 100%; overflow-x: auto; border-radius: var(--radius); }
+.table-scroll:focus-visible { outline-offset: 0; }
+.card .totals span { min-width: 0; overflow-wrap: anywhere; }
+.explain ul { margin: .5rem 0 0; padding-left: 1.2rem; max-width: 70ch; }
+.explain li { margin: .3rem 0; }
+.hint a { font-weight: 600; }
+main { overflow-wrap: break-word; }
+@media (max-width: 360px) {
+  .row { grid-template-columns: 1fr; }
+  .plan { padding: .9rem .8rem 1rem; }
+  .bar-row { grid-template-columns: 1fr auto; }
+  .bar-row .bar { grid-column: 1 / -1; grid-row: 2; }
+}

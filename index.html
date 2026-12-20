@@ -39,45 +39,46 @@
     <div class="toolbar" role="group" aria-label="Calculator actions">
       <button type="button" id="sample" class="btn">Load sample data</button>
       <button type="button" id="reset" class="btn btn-ghost">Reset</button>
-      <button type="button" id="download" class="btn btn-ghost" disabled>Download summary</button>
+      <button type="button" id="download" class="btn btn-ghost" disabled aria-describedby="status">Download summary</button>
     </div>
     <p id="sample-note" class="note sample" hidden><strong>Sample data:</strong> hypothetical numbers, not real plans, quotes or prices.</p>
 
+    <p class="note">Required: monthly premium and all three yearly estimates for both plans. Enter 0 if there is none.</p>
     <form id="form" class="plans" novalidate>
       <!-- Plan fieldsets are identical. app.js reads them by data-plan. -->
       <fieldset class="plan" data-plan="a">
         <legend><input class="plan-name" name="name" value="Plan A" aria-label="Name of first plan" maxlength="40"></legend>
         <h2 class="group">Premium</h2>
-        <label>Monthly premium <span class="money"><input name="monthlyPremium" inputmode="decimal" autocomplete="off"></span></label>
+        <label>Monthly premium <span class="money"><input name="monthlyPremium" inputmode="decimal" autocomplete="off" required></span></label>
         <p class="derived">Annual premium: <output data-out="annual">$0</output></p>
-        <h2 class="group">For reference <span class="hint">(not added to totals)</span></h2>
+        <h2 class="group">For reference <span class="hint">(optional, not added to totals)</span></h2>
         <div class="row">
           <label>Deductible <span class="money"><input name="deductible" inputmode="decimal" autocomplete="off"></span></label>
           <label>Out-of-pocket limit <span class="money"><input name="oopLimit" inputmode="decimal" autocomplete="off"></span></label>
         </div>
-        <h2 class="group">Your estimated yearly out-of-pocket costs</h2>
+        <h2 class="group">Your estimated yearly out-of-pocket costs <span class="hint">(<a href="#estimate-h">how to estimate</a>)</span></h2>
         <div class="row three">
-          <label>Low use <span class="money"><input name="low" inputmode="decimal" autocomplete="off"></span></label>
-          <label>Moderate use <span class="money"><input name="moderate" inputmode="decimal" autocomplete="off"></span></label>
-          <label>High use <span class="money"><input name="high" inputmode="decimal" autocomplete="off"></span></label>
+          <label>Low use <span class="money"><input name="low" inputmode="decimal" autocomplete="off" required></span></label>
+          <label>Moderate use <span class="money"><input name="moderate" inputmode="decimal" autocomplete="off" required></span></label>
+          <label>High use <span class="money"><input name="high" inputmode="decimal" autocomplete="off" required></span></label>
         </div>
       </fieldset>
 
       <fieldset class="plan" data-plan="b">
         <legend><input class="plan-name" name="name" value="Plan B" aria-label="Name of second plan" maxlength="40"></legend>
         <h2 class="group">Premium</h2>
-        <label>Monthly premium <span class="money"><input name="monthlyPremium" inputmode="decimal" autocomplete="off"></span></label>
+        <label>Monthly premium <span class="money"><input name="monthlyPremium" inputmode="decimal" autocomplete="off" required></span></label>
         <p class="derived">Annual premium: <output data-out="annual">$0</output></p>
-        <h2 class="group">For reference <span class="hint">(not added to totals)</span></h2>
+        <h2 class="group">For reference <span class="hint">(optional, not added to totals)</span></h2>
         <div class="row">
           <label>Deductible <span class="money"><input name="deductible" inputmode="decimal" autocomplete="off"></span></label>
           <label>Out-of-pocket limit <span class="money"><input name="oopLimit" inputmode="decimal" autocomplete="off"></span></label>
         </div>
-        <h2 class="group">Your estimated yearly out-of-pocket costs</h2>
+        <h2 class="group">Your estimated yearly out-of-pocket costs <span class="hint">(<a href="#estimate-h">how to estimate</a>)</span></h2>
         <div class="row three">
-          <label>Low use <span class="money"><input name="low" inputmode="decimal" autocomplete="off"></span></label>
-          <label>Moderate use <span class="money"><input name="moderate" inputmode="decimal" autocomplete="off"></span></label>
-          <label>High use <span class="money"><input name="high" inputmode="decimal" autocomplete="off"></span></label>
+          <label>Low use <span class="money"><input name="low" inputmode="decimal" autocomplete="off" required></span></label>
+          <label>Moderate use <span class="money"><input name="moderate" inputmode="decimal" autocomplete="off" required></span></label>
+          <label>High use <span class="money"><input name="high" inputmode="decimal" autocomplete="off" required></span></label>
         </div>
       </fieldset>
     </form>
@@ -85,7 +86,9 @@
 
     <section aria-labelledby="results-h" class="results">
       <h2 id="results-h">Estimated annual totals</h2>
-      <div id="messages" aria-live="polite"></div>
+      <p id="status" role="status" class="msg empty"></p>
+      <div id="messages"></div>
+      <div id="output" hidden>
       <div id="cards" class="cards"></div>
 
       <figure class="chart-wrap">
@@ -96,11 +99,35 @@
         <div id="chart" class="chart" aria-hidden="true"></div>
       </figure>
 
+      <div class="table-scroll" role="region" aria-label="Cost breakdown table" tabindex="0">
       <table class="breakdown">
         <caption class="sr-only">Annual cost breakdown by usage level</caption>
         <thead><tr><th scope="col">Usage</th><th scope="col">Plan</th><th scope="col">Premiums</th><th scope="col">Out-of-pocket</th><th scope="col">Total</th></tr></thead>
         <tbody id="table"></tbody>
       </table>
+      </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="estimate-h" class="explain">
+      <h2 id="estimate-h">How to estimate low, moderate and high use</h2>
+      <p>Each estimate is what you think you would pay yourself in a year for care under that plan: deductible, copays, coinsurance, prescriptions and anything the plan doesn't cover. Don't include premiums. The calculator adds those.</p>
+      <ul>
+        <li>Start from the plan's costs for the care you expect: its deductible, copays, coinsurance and drug costs, often listed in its Summary of Benefits and Coverage.</li>
+        <li>Last year's bills or explanation-of-benefits statements are a useful guide to how much care you use.</li>
+        <li>For covered in-network care, the plan's out-of-pocket limit is the most you'd pay. A high-use estimate is often close to it. Add any noncovered or out-of-network costs you expect on top.</li>
+        <li>Enter 0 if you expect no costs in a scenario.</li>
+      </ul>
+      <details>
+        <summary>See a hypothetical example</summary>
+        <p><strong>Hypothetical plan, made-up numbers:</strong> $30 doctor visit copay, $15 generic drug copay, $3,000 deductible, 20% coinsurance after the deductible, $8,000 out-of-pocket limit.</p>
+        <ul>
+          <li><strong>Low use, about $240:</strong> two sick visits ($60) and a monthly generic prescription ($180).</li>
+          <li><strong>Moderate use, about $1,620:</strong> the low-use care, two more visits ($60), and an MRI with a $1,320 allowed amount paid toward the deductible.</li>
+          <li><strong>High use, about $8,000:</strong> a hospital stay with a $40,000 allowed amount. The $3,000 deductible plus 20% of the rest would be $10,400, but covered in-network costs stop at the $8,000 limit.</li>
+        </ul>
+        <p>Real plans differ in what counts toward the deductible and limit. Check the plan's documents. Source: <a href="https://www.healthcare.gov/choose-a-plan/your-total-costs/">HealthCare.gov: Your total costs for health care</a>.</p>
+      </details>
     </section>
 
     <section aria-labelledby="oop-h" class="explain">

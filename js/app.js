@@ -1,4 +1,4 @@
-/* HCX Insurance Cost Explorer: UI. All math lives in calc.js (window.HCXCalc). Nothing is stored or sent. */
+/* HCX Insurance Cost Explorer: UI (v1.1). All math and validation live in calc.js (window.HCXCalc). Nothing is stored or sent. */
 (function () {
   'use strict';
   var C = window.HCXCalc;
@@ -6,76 +6,91 @@
   var form = $('#form');
   var plans = { a: $('[data-plan="a"]'), b: $('[data-plan="b"]') };
   var LABELS = { low: 'Low use', moderate: 'Moderate use', high: 'High use' };
-  var last = null; // last valid result, used by the download
-
-  // Hypothetical values only. Shown with a visible "Sample data" label.
-  var SAMPLE = {
-    a: { name: 'Sample Plan A', monthlyPremium: 320, deductible: 6000, oopLimit: 9200, low: 400, moderate: 3500, high: 9200 },
-    b: { name: 'Sample Plan B', monthlyPremium: 510, deductible: 1500, oopLimit: 5000, low: 250, moderate: 1800, high: 5000 }
-  };
+  var touched = {}; // input id -> true once the user has left the field
+  var last = null;  // last valid result, used by the download
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
   }
   var money = C.formatMoney;
+  function amountInputs() { return Array.prototype.slice.call(form.querySelectorAll('.money input')); }
+  function planName(key) { return plans[key].querySelector('[name="name"]').value.trim() || C.blankPlan(key).name; }
+
+  // Give every amount field an id and its own error line, linked with aria-describedby.
+  amountInputs().forEach(function (input) {
+    var key = input.closest('[data-plan]').dataset.plan;
+    var label = input.closest('label');
+    var wrap = document.createElement('div');
+    var err = document.createElement('p');
+    input.id = key + '-' + input.name;
+    err.id = input.id + '-error';
+    err.className = 'field-error';
+    err.hidden = true;
+    wrap.className = 'field';
+    label.replaceWith(wrap);
+    wrap.append(label, err);
+    input.setAttribute('aria-describedby', err.id);
+  });
 
   function readPlan(key) {
-    var el = plans[key];
-    var v = function (n) { return el.querySelector('[name="' + n + '"]').value; };
-    return {
-      name: v('name').trim() || (key === 'a' ? 'Plan A' : 'Plan B'),
-      monthlyPremium: v('monthlyPremium'),
-      deductible: v('deductible'),
-      oopLimit: v('oopLimit'),
-      oop: { low: v('low'), moderate: v('moderate'), high: v('high') }
-    };
+    var plan = { name: planName(key) };
+    Object.keys(C.FIELDS).forEach(function (f) { plan[f] = plans[key].querySelector('[name="' + f + '"]').value; });
+    return plan;
   }
 
-  function hasInput() {
-    return Array.prototype.some.call(form.querySelectorAll('.money input'), function (i) { return i.value.trim() !== ''; });
-  }
-
-  function markInvalid() {
-    form.querySelectorAll('.money input').forEach(function (i) {
-      var n = C.toNumber(i.value);
-      i.setAttribute('aria-invalid', String(isNaN(n) || n < 0));
+  // Shows a field's error once it has been left or holds a bad value, so empty untouched fields stay quiet.
+  function showFieldErrors() {
+    var visible = [];
+    amountInputs().forEach(function (input) {
+      var r = C.parseAmount(input.value, C.FIELDS[input.name].required);
+      var show = !r.ok && (touched[input.id] || input.value.trim() !== '');
+      var err = document.getElementById(input.id + '-error');
+      input.setAttribute('aria-invalid', String(show));
+      err.hidden = !show;
+      err.textContent = show ? r.message : '';
+      if (show) visible.push({ input: input, message: r.message });
     });
+    return visible;
   }
 
   function render() {
-    markInvalid();
     var a = readPlan('a'), b = readPlan('b');
     ['a', 'b'].forEach(function (k) {
-      var p = k === 'a' ? a : b;
-      var n = C.toNumber(p.monthlyPremium);
-      plans[k].querySelector('[data-out="annual"]').textContent = isNaN(n) || n < 0 ? '—' : money(C.annualPremium(n));
+      var r = C.parseAmount(plans[k].querySelector('[name="monthlyPremium"]').value, true);
+      plans[k].querySelector('[data-out="annual"]').textContent = r.ok ? money(C.annualPremium(r.value)) : '—';
     });
 
-    var msgs = $('#messages'), cards = $('#cards'), chart = $('#chart'), table = $('#table');
-    last = null;
-    $('#download').disabled = true;
-
-    if (!hasInput()) {
-      msgs.innerHTML = '<p class="msg empty">Enter a monthly premium and your out-of-pocket estimates, or load sample data.</p>';
-      cards.innerHTML = chart.innerHTML = table.innerHTML = '';
-      return;
-    }
-
+    var shown = showFieldErrors();
     var r = C.comparePlans(a, b);
+    var status = $('#status'), msgs = $('#messages'), output = $('#output');
+    last = r.ok ? { a: a, b: b, r: r } : null;
+    $('#download').disabled = !r.ok;
+    output.hidden = !r.ok;
+
     if (!r.ok) {
-      msgs.innerHTML = r.errors.map(function (e) { return '<p class="msg error">' + esc(e) + '</p>'; }).join('');
-      cards.innerHTML = chart.innerHTML = table.innerHTML = '';
+      var missing = r.errors.filter(function (e) { return e.code === 'required'; }).length;
+      var bad = r.errors.length - missing;
+      status.className = 'msg ' + (bad ? 'error' : 'empty');
+      status.textContent = bad
+        ? 'Fix ' + bad + ' amount' + (bad > 1 ? 's' : '') + ' to see the comparison.'
+        : missing + ' required amount' + (missing > 1 ? 's' : '') + ' left to enter. Comparison and download unlock when every required field is filled in.';
+      msgs.innerHTML = shown.length ? '<ul class="error-list">' + shown.map(function (s) {
+        var key = s.input.id.charAt(0);
+        return '<li><a href="#' + s.input.id + '">' + esc(planName(key)) + ', ' + esc(C.FIELDS[s.input.name].label) + ':</a> ' + esc(s.message) + '</li>';
+      }).join('') + '</ul>' : '';
       return;
     }
 
-    last = { a: a, b: b, r: r };
-    $('#download').disabled = false;
-    msgs.innerHTML = r.warnings.a.concat(r.warnings.b).map(function (w) { return '<p class="msg warn">' + esc(w) + '</p>'; }).join('');
+    status.className = 'msg ok';
+    status.textContent = 'Showing estimated annual totals for ' + a.name + ' and ' + b.name + '.';
+    msgs.innerHTML = r.warnings.a.map(function (w) { return a.name + ': ' + w; })
+      .concat(r.warnings.b.map(function (w) { return b.name + ': ' + w; }))
+      .map(function (w) { return '<p class="msg warn">' + esc(w) + '</p>'; }).join('');
 
     var max = 0;
     C.SCENARIOS.forEach(function (s) { max = Math.max(max, r.scenarios[s].a.total, r.scenarios[s].b.total); });
 
-    cards.innerHTML = C.SCENARIOS.map(function (s) {
+    $('#cards').innerHTML = C.SCENARIOS.map(function (s) {
       var sc = r.scenarios[s];
       return '<article class="card"><h3>' + LABELS[s] + '</h3><div class="totals">' +
         '<span>' + esc(a.name) + '<strong>' + money(sc.a.total) + '</strong></span>' +
@@ -83,12 +98,12 @@
         '<p class="verdict">' + esc(verdict(sc, a.name, b.name)) + '</p></article>';
     }).join('');
 
-    chart.innerHTML = C.SCENARIOS.map(function (s) {
+    $('#chart').innerHTML = C.SCENARIOS.map(function (s) {
       var sc = r.scenarios[s];
       return '<div class="chart-group"><h3>' + LABELS[s] + '</h3>' + bar(a.name, sc.a, max) + bar(b.name, sc.b, max) + '</div>';
     }).join('');
 
-    table.innerHTML = C.SCENARIOS.map(function (s) {
+    $('#table').innerHTML = C.SCENARIOS.map(function (s) {
       var sc = r.scenarios[s];
       return row(LABELS[s], a.name, sc.a) + row('', b.name, sc.b);
     }).join('');
@@ -116,10 +131,13 @@
     ['a', 'b'].forEach(function (k) {
       Object.keys(values[k]).forEach(function (n) { plans[k].querySelector('[name="' + n + '"]').value = values[k][n]; });
     });
+    touched = {};
+    render();
   }
 
   function summaryText() {
-    var a = last.a, b = last.b, r = last.r;
+    var r = last.r, names = { a: last.a.name, b: last.b.name };
+    var opt = function (v) { return v == null ? 'not entered' : money(v); };
     var lines = [
       'HCX Insurance Cost Explorer: comparison summary',
       'Created ' + new Date().toLocaleDateString('en-US') + ' with a free educational tool from Health Coverage Xperts',
@@ -130,19 +148,21 @@
       'Deductible and out-of-pocket limit are shown for reference and are not added to the totals.',
       ''
     ];
-    [a, b].forEach(function (p) {
-      lines.push(p.name + ': monthly premium ' + money(C.toNumber(p.monthlyPremium)) + ' (annual ' + money(C.annualPremium(p.monthlyPremium)) +
-        '), deductible ' + money(C.toNumber(p.deductible)) + ', out-of-pocket limit ' + money(C.toNumber(p.oopLimit)));
+    ['a', 'b'].forEach(function (k) {
+      var v = r.values[k];
+      lines.push(names[k] + ': monthly premium ' + money(v.monthlyPremium) + ' (annual ' + money(C.annualPremium(v.monthlyPremium)) +
+        '), deductible ' + opt(v.deductible) + ', out-of-pocket limit ' + opt(v.oopLimit));
     });
     lines.push('');
     C.SCENARIOS.forEach(function (s) {
       var sc = r.scenarios[s];
       lines.push(LABELS[s] + ':');
-      lines.push('  ' + a.name + ': ' + money(sc.a.premium) + ' premiums + ' + money(sc.a.outOfPocket) + ' out-of-pocket = ' + money(sc.a.total));
-      lines.push('  ' + b.name + ': ' + money(sc.b.premium) + ' premiums + ' + money(sc.b.outOfPocket) + ' out-of-pocket = ' + money(sc.b.total));
-      lines.push('  ' + verdict(sc, a.name, b.name));
+      ['a', 'b'].forEach(function (k) {
+        lines.push('  ' + names[k] + ': ' + money(sc[k].premium) + ' premiums + ' + money(sc[k].outOfPocket) + ' out-of-pocket = ' + money(sc[k].total));
+      });
+      lines.push('  ' + verdict(sc, names.a, names.b));
     });
-    var warnings = r.warnings.a.concat(r.warnings.b);
+    var warnings = r.warnings.a.map(function (w) { return names.a + ': ' + w; }).concat(r.warnings.b.map(function (w) { return names.b + ': ' + w; }));
     if (warnings.length) lines.push('', 'Notes:');
     warnings.forEach(function (w) { lines.push('  - ' + w); });
     lines.push('',
@@ -154,18 +174,27 @@
   }
 
   form.addEventListener('input', render);
+  form.addEventListener('focusout', function (e) {
+    if (e.target.matches('.money input')) { touched[e.target.id] = true; render(); }
+  });
   form.addEventListener('submit', function (e) { e.preventDefault(); });
 
+  // Error list links move focus into the field, not just scroll to it.
+  $('#messages').addEventListener('click', function (e) {
+    var link = e.target.closest('a[href^="#"]');
+    if (!link) return;
+    e.preventDefault();
+    document.getElementById(link.getAttribute('href').slice(1)).focus();
+  });
+
   $('#sample').addEventListener('click', function () {
-    fill(SAMPLE);
+    fill(C.SAMPLE_PLANS);
     $('#sample-note').hidden = false;
-    render();
   });
 
   $('#reset').addEventListener('click', function () {
-    form.reset(); // restores the "Plan A" / "Plan B" default names and clears every amount
+    fill({ a: C.blankPlan('a'), b: C.blankPlan('b') });
     $('#sample-note').hidden = true;
-    render();
     plans.a.querySelector('[name="monthlyPremium"]').focus();
   });
 

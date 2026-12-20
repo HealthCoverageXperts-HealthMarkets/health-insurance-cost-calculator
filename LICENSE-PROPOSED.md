@@ -1,3 +1,12 @@
+# Proposed license: not yet in effect
+
+Status: **proposed**. HCX has not approved a public release. Until HCX approves, this repository stays private, all rights are reserved, and the MIT terms below do not apply. On approval, rename this file to `LICENSE` (keeping only the text below the line) and set `"license": "MIT"` in `package.json`.
+
+The copyright holder name must be confirmed by HCX (the website footer lists Thrifty Insurance Services Inc.).
+
+---
+
+```
 MIT License
 
 Copyright (c) 2026 Health Coverage Xperts
@@ -19,3 +28,4 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```

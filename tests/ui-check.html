@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>UI checks</title></head>
+<body>
+<pre id="result">running</pre>
+<script>
+/* Browser checks for the real page: responsive overflow at 4 widths, field errors, gating, reset.
+   Run with `npm run test:ui` (tests/ui-run.js), or open /tests/ui-check.html from a local server. */
+(async function () {
+  var results = [];
+  function check(name, cond, detail) { results.push((cond ? 'PASS ' : 'FAIL ') + name + (cond || !detail ? '' : '  (' + detail + ')')); }
+  function frame(width) {
+    return new Promise(function (resolve) {
+      var f = document.createElement('iframe');
+      f.style.cssText = 'width:' + width + 'px;height:900px;border:0';
+      f.onload = function () { resolve(f.contentWindow); };
+      f.src = '../index.html';
+      document.body.appendChild(f);
+    });
+  }
+  function set(doc, id, value) {
+    var i = doc.getElementById(id);
+    i.value = value;
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function blur(doc, id) {
+    doc.getElementById(id).dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  }
+  function overflow(doc) { return doc.documentElement.scrollWidth - doc.documentElement.clientWidth; }
+
+  try {
+    // Responsive: empty, sample data, and long names with huge values at each width.
+    for (var w of [320, 375, 768, 1280]) {
+      var win = await frame(w), d = win.document;
+      check(w + 'px empty: no horizontal overflow', overflow(d) <= 0, overflow(d) + 'px');
+      d.getElementById('sample').click();
+      check(w + 'px sample: no horizontal overflow', overflow(d) <= 0, overflow(d) + 'px');
+      set(d, 'a-monthlyPremium', '999,999.99'); set(d, 'b-high', '1,000,000');
+      d.querySelector('[data-plan=a] [name=name]').value = 'A very long plan name without any spaces at all';
+      d.querySelector('[data-plan=a] [name=name]').dispatchEvent(new Event('input', { bubbles: true }));
+      check(w + 'px extreme values: no horizontal overflow', overflow(d) <= 0, overflow(d) + 'px');
+      var table = d.querySelector('.table-scroll');
+      check(w + 'px table stays inside its scroller', table.getBoundingClientRect().right <= d.documentElement.clientWidth + 0.5);
+    }
+
+    var d = (await frame(375)).document;
+    var dl = d.getElementById('download'), out = d.getElementById('output');
+
+    // Initial state: nothing entered, comparison and download locked, no error noise.
+    check('initial: download disabled', dl.disabled);
+    check('initial: results hidden', out.hidden);
+    check('initial: no field errors shown', !d.querySelector('.field-error:not([hidden])'));
+    check('initial: status counts 8 required', /^8 required amounts/.test(d.getElementById('status').textContent), d.getElementById('status').textContent);
+    check('required fields marked required', d.querySelectorAll('input[required]').length === 8);
+    check('optional fields not required', !d.getElementById('a-deductible').required && !d.getElementById('a-oopLimit').required);
+
+    // Leaving a blank required field shows its error, linked for screen readers.
+    blur(d, 'a-low');
+    var err = d.getElementById('a-low-error');
+    check('blank required field shows error after leaving it', !err.hidden && /Use 0/.test(err.textContent), err.textContent);
+    check('error linked by aria-describedby', d.getElementById('a-low').getAttribute('aria-describedby') === 'a-low-error');
+    check('aria-invalid set', d.getElementById('a-low').getAttribute('aria-invalid') === 'true');
+
+    // Malformed currency.
+    set(d, 'a-monthlyPremium', '1,2345');
+    check('malformed amount shows format error', /dollar amount/.test(d.getElementById('a-monthlyPremium-error').textContent));
+    check('annual premium shows a dash for bad input', d.querySelector('[data-plan=a] [data-out=annual]').textContent === '—');
+    check('error summary links to field', !!d.querySelector('#messages a[href="#a-monthlyPremium"]'));
+    d.querySelector('#messages a[href="#a-monthlyPremium"]').click();
+    check('error link moves focus into the field', d.activeElement === d.getElementById('a-monthlyPremium'));
+    set(d, 'a-monthlyPremium', '2000000');
+    check('out-of-range amount rejected', /1,000,000 or less/.test(d.getElementById('a-monthlyPremium-error').textContent));
+    set(d, 'a-monthlyPremium', '-5');
+    check('negative amount rejected', /negative/.test(d.getElementById('a-monthlyPremium-error').textContent));
+
+    // Explicit zeros unlock the comparison; blanks did not.
+    ['a', 'b'].forEach(function (k) { ['monthlyPremium', 'low', 'moderate', 'high'].forEach(function (f) { set(d, k + '-' + f, '0'); }); });
+    check('explicit zeros: download enabled', !dl.disabled);
+    check('explicit zeros: results shown', !out.hidden);
+    check('explicit zeros: tie reported', /Same estimated total/.test(d.getElementById('cards').textContent));
+    check('optional fields left blank do not block', d.getElementById('a-deductible').value === '' && !dl.disabled);
+    set(d, 'b-high', '');
+    check('clearing one required field locks download again', dl.disabled && out.hidden);
+
+    // Reset from sample data.
+    d.getElementById('sample').click();
+    check('sample: label visible', !d.getElementById('sample-note').hidden);
+    check('sample: download enabled', !dl.disabled);
+    d.getElementById('reset').click();
+    var amounts = Array.prototype.every.call(d.querySelectorAll('.money input'), function (i) { return i.value === ''; });
+    check('reset: every amount blank (not 0)', amounts);
+    check('reset: default plan names', d.querySelector('[data-plan=a] [name=name]').value === 'Plan A' && d.querySelector('[data-plan=b] [name=name]').value === 'Plan B');
+    check('reset: download disabled', dl.disabled);
+    check('reset: results hidden', out.hidden);
+    check('reset: sample label hidden', d.getElementById('sample-note').hidden);
+    check('reset: no field errors shown', !d.querySelector('.field-error:not([hidden])'));
+    check('reset: focus on first premium field', d.activeElement === d.getElementById('a-monthlyPremium'));
+
+    // Keyboard: every control reachable in a sensible order, nothing with positive tabindex.
+    check('no positive tabindex', !d.querySelector('[tabindex]:not([tabindex="0"]):not([tabindex="-1"])'));
+    check('table scroller is keyboard-focusable', d.querySelector('.table-scroll').tabIndex === 0);
+    check('every input has a label', Array.prototype.every.call(d.querySelectorAll('input'), function (i) { return i.labels.length || i.getAttribute('aria-label'); }));
+  } catch (e) {
+    results.push('FAIL exception: ' + e.message);
+  }
+  var failed = results.filter(function (r) { return r.indexOf('FAIL') === 0; }).length;
+  results.push('', (results.length - 1 - failed) + ' passed, ' + failed + ' failed');
+  document.getElementById('result').textContent = results.join('\n');
+  document.title = failed ? 'FAILED' : 'PASSED';
+})();
+</script>
+</body>
+</html>
