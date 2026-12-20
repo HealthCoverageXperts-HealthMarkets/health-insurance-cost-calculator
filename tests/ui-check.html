@@ -4,107 +4,311 @@
 <body>
 <pre id="result">running</pre>
 <script>
-/* Browser checks for the real page: responsive overflow at 4 widths, field errors, gating, reset.
+/* Browser checks for the real page (v1.3.1 guided flow).
    Run with `npm run test:ui` (tests/ui-run.js), or open /tests/ui-check.html from a local server. */
 (async function () {
   var results = [];
-  function check(name, cond, detail) { results.push((cond ? 'PASS ' : 'FAIL ') + name + (cond || !detail ? '' : '  (' + detail + ')')); }
-  function frame(width) {
+  function check(name, cond, detail) { results.push((cond ? 'PASS ' : 'FAIL ') + name + (cond || detail === undefined ? '' : '  (' + detail + ')')); }
+  function frame(width, height, src) {
     return new Promise(function (resolve) {
       var f = document.createElement('iframe');
-      f.style.cssText = 'width:' + width + 'px;height:900px;border:0';
-      f.onload = function () { resolve(f.contentWindow); };
-      f.src = '../index.html';
+      f.style.cssText = 'width:' + width + 'px;height:' + (height || 900) + 'px;border:0';
+      f.onload = function () {
+        if (!/embed-mock/.test(src || '')) { resolve(f.contentWindow); return; }
+        var wait = setInterval(function () { if (f.contentWindow.hcxReady) { clearInterval(wait); resolve(f.contentWindow); } }, 20);
+      };
+      f.src = src || '../index.html';
       document.body.appendChild(f);
     });
   }
-  function set(doc, id, value) {
-    var i = doc.getElementById(id);
-    i.value = value;
-    i.dispatchEvent(new Event('input', { bubbles: true }));
+  var tick = function () { return new Promise(function (r) { setTimeout(r, 30); }); };
+  function api(win) {
+    var d = win.document;
+    var o = {
+      d: d, win: win,
+      q: function (s) { return d.querySelector(s); },
+      qa: function (s) { return Array.prototype.slice.call(d.querySelectorAll(s)); },
+      set: function (id, v) { var i = d.getElementById(id); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); },
+      act: function (name) { var b = o.qa('[data-action="' + name + '"]').filter(function (x) { return x.offsetParent !== null; })[0]; if (!b) throw new Error('no visible button ' + name); b.click(); },
+      step: function () { var s = o.qa('.hcx-step').filter(function (x) { return !x.hidden; }); return s.length === 1 ? Number(s[0].dataset.step) : -1; },
+      overflow: function () { return d.documentElement.scrollWidth - d.documentElement.clientWidth; },
+      dialogOpen: function () { return d.getElementById('hcx-confirm').open; },
+      answer: function (v) { d.querySelector('#hcx-confirm button[value="' + v + '"]').click(); },
+      fillPlan: function (k, v) { Object.keys(v).forEach(function (f) { o.set('hcx-' + k + '-' + f, v[f]); }); },
+      openMore: function () { o.qa('[data-more]').forEach(function (x) { x.open = true; }); }
+    };
+    return o;
   }
-  function blur(doc, id) {
-    doc.getElementById(id).dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  // WCAG contrast of an element's text against its first opaque ancestor background.
+  function rgb(s) { var m = s.match(/[\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 }; }
+  function lum(c) { return [c.r, c.g, c.b].map(function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }).reduce(function (s, v, i) { return s + v * [.2126, .7152, .0722][i]; }, 0); }
+  function contrast(el) {
+    var win = el.ownerDocument.defaultView, fg = rgb(win.getComputedStyle(el).color), n = el, bg;
+    while (n && n.nodeType === 1) { var c = rgb(win.getComputedStyle(n).backgroundColor); if (c.a > .9) { bg = c; break; } n = n.parentElement; }
+    bg = bg || { r: 255, g: 255, b: 255 };
+    var a = lum(fg), b = lum(bg);
+    return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
   }
-  function overflow(doc) { return doc.documentElement.scrollWidth - doc.documentElement.clientWidth; }
+  function textEls(t) {
+    return t.qa('.hcx-app p, .hcx-app label, .hcx-app legend, .hcx-app a, .hcx-app button, .hcx-app summary, .hcx-app th, .hcx-app td, .hcx-app dt, .hcx-app dd, .hcx-app h1, .hcx-app h2, .hcx-app h3, .hcx-app li, .site-footer p, .site-header a')
+      .filter(function (e) { return e.offsetParent !== null && e.textContent.trim() && !e.closest('[hidden], .hcx-brand') && !e.disabled; }); // logotype text is exempt
+  }
+
+  var SAMPLE_TOTALS = ['$4,240', '$6,370', '$7,340', '$7,920', '$13,040', '$11,120'];
+  var LONG = 'Extremely Long Plan Name Gold PPO 2027';
 
   try {
-    // Responsive: empty, sample data, and long names with huge values at each width.
-    for (var w of [320, 375, 768, 1280]) {
-      var win = await frame(w), d = win.document;
-      check(w + 'px empty: no horizontal overflow', overflow(d) <= 0, overflow(d) + 'px');
-      d.getElementById('sample').click();
-      check(w + 'px sample: no horizontal overflow', overflow(d) <= 0, overflow(d) + 'px');
-      set(d, 'a-monthlyPremium', '999,999.99'); set(d, 'b-high', '1,000,000');
-      d.querySelector('[data-plan=a] [name=name]').value = 'A very long plan name without any spaces at all';
-      d.querySelector('[data-plan=a] [name=name]').dispatchEvent(new Event('input', { bubbles: true }));
-      check(w + 'px extreme values: no horizontal overflow', overflow(d) <= 0, overflow(d) + 'px');
-      var table = d.querySelector('.table-scroll');
-      check(w + 'px table stays inside its scroller', table.getBoundingClientRect().right <= d.documentElement.clientWidth + 0.5);
+    /* ---------- Responsive: every step at 5 widths, plus 200% zoom and larger text ---------- */
+    var sizes = [[320, 'mobile 320'], [375, 'mobile 375'], [768, 'tablet 768'], [1024, 'laptop 1024'], [1280, 'desktop 1280'], [640, '200% zoom of 1280 (640 CSS px)']];
+    for (var s of sizes) {
+      var t = api(await frame(s[0]));
+      var bad = [];
+      if (t.overflow() > 0) bad.push('welcome ' + t.overflow());
+      t.act('sample'); await tick();
+      if (t.overflow() > 0) bad.push('plan A ' + t.overflow());
+      t.set('hcx-a-name', LONG); t.set('hcx-a-monthlyPremium', '999,999.99'); t.act('next');
+      if (t.overflow() > 0) bad.push('plan B ' + t.overflow());
+      t.set('hcx-b-name', LONG + ' Silver'); t.set('hcx-b-high', '1,000,000'); t.act('next');
+      if (t.step() !== 4) bad.push('did not reach results');
+      t.openMore();
+      if (t.overflow() > 0) bad.push('results ' + t.overflow());
+      t.q('#hcx-text-size').click(); await tick();
+      if (t.overflow() > 0) bad.push('results, larger text ' + t.overflow());
+      t.qa('.hcx-help details').forEach(function (x) { x.open = true; });
+      if (t.overflow() > 0) bad.push('help open ' + t.overflow());
+      check(s[1] + ': no horizontal overflow on any step (long names, huge values, larger text)', bad.length === 0, bad.join(', '));
+      var tbl = t.q('.hcx-table-scroll');
+      check(s[1] + ': results table fits without sideways scrolling', tbl.clientWidth > 0 && tbl.scrollWidth <= tbl.clientWidth + 1, tbl.scrollWidth + ' > ' + tbl.clientWidth);
     }
 
-    var d = (await frame(375)).document;
-    var dl = d.getElementById('download'), out = d.getElementById('output');
+    /* ---------- Flow, focus, validation, preservation ---------- */
+    var t = api(await frame(375));
+    var d = t.d;
+    check('app script loaded without errors (HCXApp exposed)', !!t.win.HCXApp);
+    check('starts on step 1 only', t.step() === 1);
+    check('progress marks step 1 current with aria-current', t.q('[data-step-marker="1"]').getAttribute('aria-current') === 'step');
+    check('visible "Step 1 of 4" text', /Step 1 of 4/.test(t.q('#hcx-step-count').textContent));
+    check('hero image loaded', t.q('.hcx-hero').complete && t.q('.hcx-hero').naturalWidth > 0);
+    check('preparation image loaded', t.q('.hcx-prepare img').complete && t.q('.hcx-prepare img').naturalWidth > 0);
+    check('"What you\'ll need" checklist present', /What you'll need/.test(t.q('.hcx-prepare h2').textContent) && t.qa('.hcx-checklist li').length >= 3);
+    check('decorative images have empty alt', t.qa('.hcx-app img').every(function (i) { return i.getAttribute('alt') === ''; }));
+    check('same-basis explanation shown', /same people, the same 12 months and the same premium basis/.test(t.q('.hcx-prepare').textContent));
 
-    // Initial state: nothing entered, comparison and download locked, no error noise.
-    check('initial: download disabled', dl.disabled);
-    check('initial: results hidden', out.hidden);
-    check('initial: no field errors shown', !d.querySelector('.field-error:not([hidden])'));
-    check('initial: status counts 8 required', /^8 required amounts/.test(d.getElementById('status').textContent), d.getElementById('status').textContent);
-    check('required fields marked required', d.querySelectorAll('input[required]').length === 8);
-    check('optional fields not required', !d.getElementById('a-deductible').required && !d.getElementById('a-oopLimit').required);
+    var startBtn = t.qa('[data-action="start"]')[0];
+    check('Start comparison is visible without scrolling on a 375 × 812 phone', startBtn.getBoundingClientRect().bottom <= 812, startBtn.getBoundingClientRect().bottom);
+    check('heading names health insurance cost comparison', /yearly cost of two health insurance plans/.test(t.q('h1').textContent));
+    check('no promise that typing is never sent anywhere', !/Nothing you type is (saved or )?sent/i.test(d.body.textContent) && !!t.q('.hcx-help a[href="https://healthcoveragexperts.com/privacy/"]'));
+    check('no dated Marketplace dollar limits', !/\$10,600|\$12,000|\$21,200|\$24,000/.test(d.body.textContent));
+    check('affiliation and disclaimers are inside the app block (travel with an embed)', /Insurance plans available through HealthMarkets\./.test(t.q('.hcx-app .hcx-disclosure').textContent) && /Salman Mansoor is a licensed HealthMarkets agent/.test(t.q('.hcx-app').textContent) && /federal Medicare program/.test(t.q('.hcx-app').textContent));
+    check('no flex reversing anywhere in the app (visual order = focus order)', t.qa('.hcx-app *').every(function (e) { return !/reverse/.test(t.win.getComputedStyle(e).flexDirection); }));
 
-    // Leaving a blank required field shows its error, linked for screen readers.
-    blur(d, 'a-low');
-    var err = d.getElementById('a-low-error');
-    check('blank required field shows error after leaving it', !err.hidden && /Use 0/.test(err.textContent), err.textContent);
-    check('error linked by aria-describedby', d.getElementById('a-low').getAttribute('aria-describedby') === 'a-low-error');
-    check('aria-invalid set', d.getElementById('a-low').getAttribute('aria-invalid') === 'true');
+    t.act('start');
+    check('Start comparison opens step 2 (Plan A)', t.step() === 2);
+    check('required amounts say (required); optional ones say (optional)', t.qa('[data-plan="a"] .hcx-money input').every(function (i) { return i.required ? /\(required\)/.test(i.labels[0].textContent) : /\(optional\)/.test(i.labels[0].textContent); }));
+    check('amounts are stated in US dollars', /US dollars/.test(t.q('[data-step="2"] .hcx-step-intro').textContent));
+    check('plan-name hint warns against personal or sensitive information', /Don't enter personal or sensitive information/.test(d.getElementById('hcx-a-name-hint').textContent));
+    check('each estimate has a short worked example in its hint', ['low', 'moderate', 'high'].every(function (f) { return /Made-up example: .*= \$/.test(d.getElementById('hcx-a-' + f + '-hint').textContent); }));
+    var opt = t.q('[data-plan="a"] .hcx-group--optional');
+    check('optional reference amounts are a separate, visibly boxed group', opt.tagName === 'FIELDSET' && t.win.getComputedStyle(opt).backgroundColor !== 'rgba(0, 0, 0, 0)' && /not added to the totals/.test(opt.textContent));
+    var navBtns = t.qa('[data-step="2"] .hcx-step-nav button');
+    check('step buttons: primary first in focus order and shown first', navBtns[0].dataset.action === 'next' && navBtns[0].getBoundingClientRect().top < navBtns[1].getBoundingClientRect().top);
+    check('focus moves to the Plan A heading', d.activeElement === d.getElementById('hcx-step-2-h'));
+    check('progress: step 1 done, step 2 current', t.q('[data-step-marker="1"]').classList.contains('is-done') && t.q('[data-step-marker="2"]').getAttribute('aria-current') === 'step');
+    check('completed step announced in text, not color only', /completed/.test(t.q('[data-step-marker="1"]').textContent));
 
-    // Malformed currency.
-    set(d, 'a-monthlyPremium', '1,2345');
-    check('malformed amount shows format error', /dollar amount/.test(d.getElementById('a-monthlyPremium-error').textContent));
-    check('annual premium shows a dash for bad input', d.querySelector('[data-plan=a] [data-out=annual]').textContent === '—');
-    check('error summary links to field', !!d.querySelector('#messages a[href="#a-monthlyPremium"]'));
-    d.querySelector('#messages a[href="#a-monthlyPremium"]').click();
-    check('error link moves focus into the field', d.activeElement === d.getElementById('a-monthlyPremium'));
-    set(d, 'a-monthlyPremium', '2000000');
-    check('out-of-range amount rejected', /1,000,000 or less/.test(d.getElementById('a-monthlyPremium-error').textContent));
-    set(d, 'a-monthlyPremium', '-5');
-    check('negative amount rejected', /negative/.test(d.getElementById('a-monthlyPremium-error').textContent));
+    t.act('next');
+    var sum = t.q('[data-step="2"] .hcx-error-summary');
+    check('blank required fields block Continue (stays on step 2)', t.step() === 2);
+    check('error summary shown and focused', !sum.hidden && d.activeElement === sum);
+    check('error summary lists the 4 required amounts only', sum.querySelectorAll('li').length === 4, sum.querySelectorAll('li').length);
+    check('optional fields not flagged', d.getElementById('hcx-a-deductible').getAttribute('aria-invalid') !== 'true');
+    var prem = d.getElementById('hcx-a-monthlyPremium');
+    check('field error linked by aria-describedby', prem.getAttribute('aria-invalid') === 'true' && /hcx-a-monthlyPremium-error/.test(prem.getAttribute('aria-describedby')));
+    check('field error text is plain and specific', /Use 0 if there is none/.test(d.getElementById('hcx-a-monthlyPremium-error').textContent));
+    sum.querySelector('a[href="#hcx-a-monthlyPremium"]').click();
+    check('error summary link focuses its field', d.activeElement === prem);
+    t.set('hcx-a-monthlyPremium', '1,2345');
+    check('malformed amount gets a format error', /dollar amount/.test(d.getElementById('hcx-a-monthlyPremium-error').textContent));
+    t.set('hcx-a-monthlyPremium', '-5');
+    check('negative amount rejected', /negative/.test(d.getElementById('hcx-a-monthlyPremium-error').textContent));
+    t.set('hcx-a-monthlyPremium', '2000000');
+    check('out-of-range amount rejected', /1,000,000 or less/.test(d.getElementById('hcx-a-monthlyPremium-error').textContent));
 
-    // Explicit zeros unlock the comparison; blanks did not.
-    ['a', 'b'].forEach(function (k) { ['monthlyPremium', 'low', 'moderate', 'high'].forEach(function (f) { set(d, k + '-' + f, '0'); }); });
-    check('explicit zeros: download enabled', !dl.disabled);
-    check('explicit zeros: results shown', !out.hidden);
-    check('explicit zeros: tie reported', /Same estimated total/.test(d.getElementById('cards').textContent));
-    check('optional fields left blank do not block', d.getElementById('a-deductible').value === '' && !dl.disabled);
-    set(d, 'b-high', '');
-    check('clearing one required field locks download again', dl.disabled && out.hidden);
+    t.fillPlan('a', { name: 'Zero Plan', monthlyPremium: '0', low: '0', moderate: '0', high: '0' });
+    check('error summary clears once fixed', sum.hidden);
+    check('yearly premium shows for explicit 0', t.q('[data-plan="a"] [data-out="annual"]').textContent === '$0');
+    t.act('next');
+    check('explicit zeros are valid: moves to step 3', t.step() === 3);
+    check('focus moves to the Plan B heading', d.activeElement === d.getElementById('hcx-step-3-h'));
+    check('Plan B asks for the same care levels as Plan A', /same care you pictured for Plan A/.test(t.q('[data-plan="b"] .hcx-group').textContent));
+    check('hidden step controls are not reachable', d.getElementById('hcx-a-low').offsetParent === null);
+    t.act('back');
+    check('Back returns to Plan A', t.step() === 2);
+    check('values preserved after Back', d.getElementById('hcx-a-name').value === 'Zero Plan' && d.getElementById('hcx-a-low').value === '0');
+    t.act('next');
+    t.fillPlan('b', { name: LONG, monthlyPremium: '$250', low: '300', moderate: '4,000', high: '8,500', deductible: '3000', oopLimit: '8000' });
+    t.act('next');
+    check('See results opens step 4', t.step() === 4);
+    check('focus moves to the results heading', d.activeElement === d.getElementById('hcx-step-4-h'));
+    var cards = t.q('#hcx-cards').textContent;
+    var exp = t.win.HCXCalc.comparePlans({ monthlyPremium: '0', low: '0', moderate: '0', high: '0' }, { monthlyPremium: '250', low: '300', moderate: '4000', high: '8500', deductible: '3000', oopLimit: '8000' });
+    check('results match the calculation engine', ['low', 'moderate', 'high'].every(function (s) { return cards.indexOf(t.win.HCXCalc.formatMoney(exp.scenarios[s].b.total)) !== -1; }));
+    check('uses "lower estimated cost" wording', /Zero Plan has the lower estimated cost, by \$3,300/.test(cards), cards);
+    check('never says "best" or recommends a plan', !/\bbest\b|we recommend|recommended plan/i.test(t.q('[data-step="4"]').textContent));
+    check('long plan name shown in full', cards.indexOf(LONG) !== -1);
+    check('table has 6 plan rows', t.qa('#hcx-table-body tr').length === 6);
+    check('Print, Download and Edit come right after the result cards', t.q('#hcx-cards').nextElementSibling === t.q('.hcx-results-actions') && !!t.q('.hcx-results-actions [data-action="edit-a"]'));
+    check('chart and table are expandable and start closed on a phone', t.qa('[data-more]').length === 2 && t.qa('[data-more]').every(function (x) { return x.tagName === 'DETAILS' && !x.open; }));
+    check('lower plan marked with a text badge, not color alone', /Zero Plan\s*Lower/.test(t.q('#hcx-cards .hcx-result').textContent));
+    var rows = t.qa('#hcx-table-body tr');
+    check('table keeps explicit table roles when stacked (rows, row headers, cells)', t.q('.hcx-table').getAttribute('role') === 'table' && rows.every(function (r) { return r.getAttribute('role') === 'row' && r.querySelector('[role="rowheader"]').textContent.trim() && r.querySelectorAll('[role="cell"]').length === 4; }));
+    t.openMore();
+    check('stacked table rows show their column labels', t.win.getComputedStyle(t.q('#hcx-table-body td'), '::before').content.indexOf('Plan') !== -1);
+    check('chart hidden from screen readers, table available', t.q('#hcx-chart-bars').getAttribute('aria-hidden') === 'true' && !!t.q('.hcx-table caption'));
+    check('no sample label for own numbers', t.q('#hcx-sample-note').hidden);
 
-    // Reset from sample data.
-    d.getElementById('sample').click();
-    check('sample: label visible', !d.getElementById('sample-note').hidden);
-    check('sample: download enabled', !dl.disabled);
-    d.getElementById('reset').click();
-    var amounts = Array.prototype.every.call(d.querySelectorAll('.money input'), function (i) { return i.value === ''; });
-    check('reset: every amount blank (not 0)', amounts);
-    check('reset: default plan names', d.querySelector('[data-plan=a] [name=name]').value === 'Plan A' && d.querySelector('[data-plan=b] [name=name]').value === 'Plan B');
-    check('reset: download disabled', dl.disabled);
-    check('reset: results hidden', out.hidden);
-    check('reset: sample label hidden', d.getElementById('sample-note').hidden);
-    check('reset: no field errors shown', !d.querySelector('.field-error:not([hidden])'));
-    check('reset: focus on first premium field', d.activeElement === d.getElementById('a-monthlyPremium'));
+    t.act('edit-a');
+    check('Edit Plan A amounts opens step 2 with values kept', t.step() === 2 && d.getElementById('hcx-a-name').value === 'Zero Plan');
+    t.act('next'); t.act('next');
+    check('back to results after editing', t.step() === 4);
+    t.act('edit-b');
+    check('Edit Plan B amounts opens step 3 with values kept', t.step() === 3 && d.getElementById('hcx-b-moderate').value === '4,000');
+    t.act('next');
 
-    // Keyboard: every control reachable in a sensible order, nothing with positive tabindex.
-    check('no positive tabindex', !d.querySelector('[tabindex]:not([tabindex="0"]):not([tabindex="-1"])'));
-    check('table scroller is keyboard-focusable', d.querySelector('.table-scroll').tabIndex === 0);
-    check('every input has a label', Array.prototype.every.call(d.querySelectorAll('input'), function (i) { return i.labels.length || i.getAttribute('aria-label'); }));
+    // Print and download build the same summary document.
+    var printed = null, downloaded = null;
+    t.win.HCXApp.print = function (html) { printed = html; };
+    t.win.HCXApp.download = function (html) { downloaded = html; };
+    t.act('print'); t.act('download');
+    check('print produces the branded summary', !!printed && printed.indexOf('HCX Insurance Cost Explorer') !== -1 && printed.indexOf('Thrifty Insurance Services Inc.') !== -1);
+    check('download produces the same summary as print', downloaded === printed);
+    check('summary has totals and disclosures', printed.indexOf('$3,300') !== -1 && printed.indexOf('licensed HealthMarkets agent') !== -1);
+    check('summary has no sample label for own numbers', printed.indexOf('Sample information') === -1);
+    check('summary keeps cost assumptions and all disclaimers', ['12 × monthly premium', 'same people, the same 12 months', 'Insurance plans available through HealthMarkets.', 'not insurance advice'.replace('not', 'Not'), 'federal Medicare program', 'does not recommend a plan'].every(function (x) { return printed.indexOf(x) !== -1; }));
+    check('summary sets paper margins and keeps rows whole', /@page\{margin:\d+mm/.test(printed) && /break-inside:avoid/.test(printed));
+    for (var sw of [320, 375, 800]) {
+      var sf = document.createElement('iframe'); sf.style.cssText = 'width:' + sw + 'px;height:600px;border:0'; document.body.appendChild(sf);
+      await new Promise(function (r) { sf.onload = r; sf.srcdoc = printed; });
+      var sd = sf.contentDocument.documentElement;
+      check('downloaded summary fits a ' + sw + 'px screen without sideways scrolling', sd.scrollWidth <= sd.clientWidth, sd.scrollWidth + ' > ' + sd.clientWidth);
+      sf.remove();
+    }
+
+    /* ---------- Reset confirmation ---------- */
+    t.act('reset');
+    check('Start over asks for confirmation', t.dialogOpen());
+    t.answer('cancel'); await tick();
+    check('cancel keeps everything', !t.dialogOpen() && t.step() === 4 && d.getElementById('hcx-b-low').value === '300');
+
+    /* ---------- Sample data and replacement confirmation ---------- */
+    t.act('edit-a'); t.act('back');
+    check('Back from Plan A returns to welcome', t.step() === 1);
+    t.act('sample');
+    check('sample asks before replacing entered data', t.dialogOpen());
+    t.answer('cancel'); await tick();
+    check('cancel keeps entered data and step', t.step() === 1 && d.getElementById('hcx-a-name').value === 'Zero Plan');
+    t.act('sample');
+    t.answer('confirm'); await tick();
+    check('confirm loads sample and opens Plan A', t.step() === 2 && d.getElementById('hcx-a-monthlyPremium').value === '320');
+    check('sample label visible', !t.q('#hcx-sample-note').hidden && /^Sample information/.test(t.q('#hcx-sample-note').textContent));
+    t.act('next'); t.act('next');
+    check('sample results match known totals', SAMPLE_TOTALS.every(function (x) { return t.q('#hcx-cards').textContent.indexOf(x) !== -1; }));
+    t.act('print');
+    check('printed summary marks sample information', printed.indexOf('<strong>Sample information:</strong>') !== -1);
+    t.act('edit-a');
+    t.set('hcx-a-low', '450');
+    check('editing sample switches label to edited sample', /^Edited sample information/.test(t.q('#hcx-sample-note').textContent));
+    t.act('next'); t.act('next'); t.act('download');
+    check('downloaded summary marks edited sample', downloaded.indexOf('<strong>Edited sample information:</strong>') !== -1);
+    t.act('edit-a'); t.set('hcx-a-low', '5000'); t.act('next'); t.act('next');
+    check('estimate-order warning shown when low > moderate', /low use estimate is higher than the moderate/.test(t.q('#hcx-warnings').textContent));
+
+    t.act('reset'); t.answer('confirm'); await tick(); await tick();
+    check('confirm Start over returns to welcome', t.step() === 1);
+    check('reset clears every amount (blank, not 0)', t.qa('.hcx-money input').every(function (i) { return i.value === ''; }));
+    check('reset restores default names', d.getElementById('hcx-a-name').value === 'Plan A' && d.getElementById('hcx-b-name').value === 'Plan B');
+    check('reset clears the sample label', t.q('#hcx-sample-note').hidden);
+    check('reset leaves no errors showing', !t.q('.hcx-field-error:not([hidden])'));
+    t.act('start'); t.act('next');
+    check('after reset, blank fields are required again', t.step() === 2 && !t.q('[data-step="2"] .hcx-error-summary').hidden);
+
+    /* ---------- Keyboard and semantics ---------- */
+    check('every action is a native button or link', t.qa('[data-action]').every(function (e) { return e.tagName === 'BUTTON' || e.tagName === 'A'; }));
+    check('no positive tabindex', !t.q('[tabindex]:not([tabindex="0"]):not([tabindex="-1"])'));
+    check('every visible input has a visible label', t.qa('.hcx-app input').filter(function (i) { return i.offsetParent !== null; }).every(function (i) { return i.labels.length > 0 && i.labels[0].offsetParent !== null; }));
+    check('every amount has its hint linked', t.qa('.hcx-money input').every(function (i) { return /-hint/.test(i.getAttribute('aria-describedby')); }));
+    check('dialog is a native modal dialog with a heading', t.q('#hcx-confirm').tagName === 'DIALOG' && !!t.q('#hcx-confirm').getAttribute('aria-labelledby'));
+    check('help is on the page, not in tooltips', t.qa('.hcx-help details').length >= 4 && !t.q('.hcx-app [title]'));
+    t.q('[data-step="2"] [data-action="open-help"]').click();
+    check('help link opens the estimating guide and focuses it', t.q('#hcx-help-estimate').open && d.activeElement === t.q('#hcx-help-estimate summary'));
+    check('header links back to HCX and to contact', !!t.q('.site-header a[href="https://healthcoveragexperts.com/"]') && !!t.q('.site-header a[href="https://healthcoveragexperts.com/contact/"]'));
+
+    /* ---------- Senior-friendly sizing and contrast ---------- */
+    var px = function (el, p) { return parseFloat(t.win.getComputedStyle(el)[p]); };
+    var small = textEls(t).filter(function (e) { return px(e, 'fontSize') < 17.99; });
+    check('all app text, labels and buttons are at least 18px', small.length === 0, small.slice(0, 3).map(function (e) { return e.tagName + ' ' + px(e, 'fontSize') + 'px "' + e.textContent.trim().slice(0, 25) + '"'; }).join('; '));
+    var shortCtl = t.qa('.hcx-app button, .hcx-app .hcx-input, .hcx-help summary').filter(function (e) { return e.offsetParent !== null && e.getBoundingClientRect().height < 47.9; });
+    check('visible buttons, inputs and help toggles are at least 48px tall', shortCtl.length === 0, shortCtl.map(function (e) { return (e.textContent || e.id).trim() + ' ' + e.getBoundingClientRect().height; }).join(', '));
+    var lowC = textEls(t).filter(function (e) { return contrast(e) < 4.5; });
+    check('text contrast at least 4.5:1 (plan step, help open)', lowC.length === 0, lowC.slice(0, 3).map(function (e) { return contrast(e).toFixed(2) + ' "' + e.textContent.trim().slice(0, 25) + '"'; }).join('; '));
+    t.act('back'); t.act('sample'); t.answer('confirm'); await tick(); t.act('next'); t.act('next');
+    lowC = textEls(t).filter(function (e) { return contrast(e) < 4.5; });
+    check('text contrast at least 4.5:1 (results step)', lowC.length === 0, lowC.slice(0, 3).map(function (e) { return contrast(e).toFixed(2) + ' "' + e.textContent.trim().slice(0, 25) + '"'; }).join('; '));
+    var inputBorder = t.q('#hcx-a-low'); // non-text contrast of input borders (WCAG 1.4.11)
+    var ib = Object.assign(d.createElement('span'), { textContent: 'x' }); ib.style.color = t.win.getComputedStyle(inputBorder).borderTopColor; t.q('.hcx-plan').appendChild(ib);
+    check('input borders have at least 3:1 contrast', contrast(ib) >= 3, contrast(ib).toFixed(2)); ib.remove();
+    var before = px(t.q('[data-step="4"] .hcx-step-intro'), 'fontSize');
+    t.q('#hcx-text-size').click();
+    check('Larger text option enlarges text and reports its state', px(t.q('[data-step="4"] .hcx-step-intro'), 'fontSize') > before * 1.15 && t.q('#hcx-text-size').getAttribute('aria-pressed') === 'true');
+
+    /* ---------- Embedding: iframe mode and an inline embed in a hostile host page ---------- */
+    var em = api(await frame(1024, 900, '../index.html?embed=1'));
+    check('?embed=1 hides the standalone header and footer (host keeps one of each)', em.q('.site-header').offsetParent === null && em.q('.site-footer').offsetParent === null && em.q('.hcx-disclosure').offsetParent !== null);
+    var plain = api(await frame(1024, 900));
+    check('without ?embed=1 the standalone header and footer show', plain.q('.site-header').offsetParent !== null && plain.q('.site-footer').offsetParent !== null);
+    for (var ec of [[1280, 'embed-mock.html', '1280'], [1280, 'embed-mock.html?narrow', '1280 in a 420px column'], [375, 'embed-mock.html', '375']]) {
+      var ew = ec[2];
+      var h = api(await frame(ec[0], 900, ec[1]));
+      var hs = h.win.getComputedStyle(h.q('header.site-header')), hl = h.win.getComputedStyle(h.q('.header-links'));
+      check('embed ' + ew + ': host header, nav and footer keep the host\'s own styles', hs.backgroundColor === 'rgb(20, 20, 20)' && hs.paddingTop === '4px' && hl.display === 'block' && hl.fontSize === '12px' && h.win.getComputedStyle(h.q('footer.site-footer')).backgroundColor === 'rgb(200, 0, 0)' && h.win.getComputedStyle(h.q('.host-intro')).fontSize === '13px');
+      check('embed ' + ew + ': one header and one footer on the page', h.qa('header').length === 1 && h.qa('footer').length === 1);
+      check('embed ' + ew + ': only the welcome step shows despite host [hidden] rules', h.step() === 1 && h.q('[data-step="2"]').offsetParent === null);
+      h.act('sample'); await tick(); h.act('next'); h.act('next'); h.openMore();
+      check('embed ' + ew + ': flow works and shows the sample totals', h.step() === 4 && SAMPLE_TOTALS.every(function (x) { return h.q('#hcx-cards').textContent.indexOf(x) !== -1; }));
+      var smallCtl = h.qa('.hcx-app button, .hcx-app .hcx-input, .hcx-app summary').filter(function (e) { return e.offsetParent !== null && e.getBoundingClientRect().height < 47.9; });
+      check('embed ' + ew + ': app controls stay at least 48px despite host button/input rules', smallCtl.length === 0, smallCtl.map(function (e) { return (e.textContent || e.id).trim().slice(0, 20) + ' ' + e.getBoundingClientRect().height; }).join(', '));
+      var smallTxt = h.qa('.hcx-app p, .hcx-app label, .hcx-app button, .hcx-app summary, .hcx-app td, .hcx-app dt').filter(function (e) { return e.offsetParent !== null && e.textContent.trim() && parseFloat(h.win.getComputedStyle(e).fontSize) < 17.99; });
+      check('embed ' + ew + ': app text stays at least 18px despite host font rules', smallTxt.length === 0, smallTxt.slice(0, 3).map(function (e) { return e.tagName + ' ' + h.win.getComputedStyle(e).fontSize; }).join('; '));
+      check('embed ' + ew + ': no horizontal overflow', h.overflow() <= 0, h.overflow());
+      var caps = h.qa('.hcx-app button, .hcx-app h1, .hcx-app h2, .hcx-app h3, .hcx-app summary').filter(function (e) { return h.win.getComputedStyle(e).textTransform !== 'none'; });
+      check('embed ' + ew + ': host uppercase rules do not reach app buttons or headings', caps.length === 0, caps.slice(0, 3).map(function (e) { return e.textContent.trim().slice(0, 20); }).join(', '));
+      if (/column/.test(ew)) check('embed ' + ew + ': result cards stack in one column to fit the column', h.win.getComputedStyle(h.q('#hcx-cards')).gridTemplateColumns.split(' ').length === 1, h.win.getComputedStyle(h.q('#hcx-cards')).gridTemplateColumns);
+      check('embed ' + ew + ': disclosures present inside the embedded app', /Insurance plans available through HealthMarkets\./.test(h.q('.hcx-app').textContent));
+    }
+
+    /* ---------- Branding, assets and metadata ---------- */
+    check('logo in header and footer from assets/', t.qa('img.hcx-brand-mark[src="assets/hcx-logo-mark.svg"]').length === 2 && t.qa('img.hcx-brand-mark').every(function (i) { return i.naturalWidth > 0; }));
+    var body = d.body.textContent;
+    ['Thrifty Insurance Services Inc.', 'Insurance plans available through HealthMarkets.', 'HCX Insurance Cost Explorer', 'Salman Mansoor is a licensed HealthMarkets agent.'].forEach(function (x) {
+      check('page shows "' + x + '"', body.indexOf(x) !== -1);
+    });
+    check('never calls HCX independent', !/independent/i.test(body));
+    var urls = t.qa('link[href]').map(function (l) { return l.getAttribute('href'); }).concat([t.q('meta[property="og:image"]').content]).filter(function (u) { return !/^https?:/.test(u); });
+    var statuses = await Promise.all(urls.map(function (u) { return fetch('../' + u).then(function (r) { return r.status + ' ' + u; }); }));
+    check('all local stylesheets, icons and the social image load', statuses.every(function (x) { return x.indexOf('200') === 0; }), statuses.join(', '));
+    check('all asset paths are relative', urls.length >= 6 && t.qa('img, script[src]').every(function (e) { return !/^\/|^https?:/.test(e.getAttribute('src')); }));
+    check('WebApplication schema present', JSON.parse(t.q('script[type="application/ld+json"]').textContent)['@type'] === 'WebApplication');
+    check('title and meta description present', d.title.length > 20 && t.q('meta[name="description"]').content.length > 80);
+    check('exactly one h1', t.qa('h1').length === 1);
+    check('only local scripts (no tracking)', t.qa('script[src]').every(function (x) { return /^js\//.test(x.getAttribute('src')); }));
+    // Browser extensions may write their own keys; check that nothing from the app (names, amounts) is stored.
+    var stored = [t.win.localStorage, t.win.sessionStorage].map(function (st) { return Object.keys(st).map(function (k) { return k + '=' + st.getItem(k); }).join(';'); }).join(';');
+    check('nothing from the app stored in the browser', !/hcx|plan|premium|320|Zero Plan/i.test(stored), stored);
   } catch (e) {
-    results.push('FAIL exception: ' + e.message);
+    results.push('FAIL exception: ' + e.message + ' ' + (e.stack || '').split('\n')[1]);
   }
   var failed = results.filter(function (r) { return r.indexOf('FAIL') === 0; }).length;
-  results.push('', (results.length - 1 - failed) + ' passed, ' + failed + ' failed');
+  results.push('', (results.length - failed) + ' passed, ' + failed + ' failed');
   document.getElementById('result').textContent = results.join('\n');
   document.title = failed ? 'FAILED' : 'PASSED';
 })();

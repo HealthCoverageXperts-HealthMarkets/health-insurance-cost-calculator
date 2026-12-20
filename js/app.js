@@ -1,214 +1,320 @@
-/* HCX Insurance Cost Explorer: UI (v1.1). All math and validation live in calc.js (window.HCXCalc). Nothing is stored or sent. */
+/*
+ * HCX Insurance Cost Explorer v1.3.1: guided UI.
+ * Math and validation: calc.js (window.HCXCalc). Summary document: summary.js (window.HCXSummary).
+ * One form for all steps, so values survive Back and Edit without storing anything. Nothing is saved or sent.
+ */
 (function () {
   'use strict';
-  var C = window.HCXCalc;
-  var $ = function (s, el) { return (el || document).querySelector(s); };
-  var form = $('#form');
+  var C = window.HCXCalc, S = window.HCXSummary;
+  var root = document.querySelector('[data-hcx-app]');
+  if (!root || !C || !S) return;
+
+  var $ = function (sel) { return root.querySelector(sel); };
+  var $$ = function (sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); };
+  var form = $('#hcx-form');
   var plans = { a: $('[data-plan="a"]'), b: $('[data-plan="b"]') };
   var LABELS = { low: 'Low use', moderate: 'Moderate use', high: 'High use' };
-  var touched = {}; // input id -> true once the user has left the field
-  var last = null;  // last valid result, used by the download
+  var STEP_NAMES = { 1: 'Welcome', 2: 'Plan A', 3: 'Plan B', 4: 'Results' };
+  var state = { step: 1, sample: 'none', touched: {}, result: null };
 
-  function esc(s) {
-    return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
-  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   var money = C.formatMoney;
-  function amountInputs() { return Array.prototype.slice.call(form.querySelectorAll('.money input')); }
+  function amountInputs(key) { return Array.prototype.slice.call((key ? plans[key] : form).querySelectorAll('.hcx-money input')); }
   function planName(key) { return plans[key].querySelector('[name="name"]').value.trim() || C.blankPlan(key).name; }
-
-  // Give every amount field an id and its own error line, linked with aria-describedby.
-  amountInputs().forEach(function (input) {
-    var key = input.closest('[data-plan]').dataset.plan;
-    var label = input.closest('label');
-    var wrap = document.createElement('div');
-    var err = document.createElement('p');
-    input.id = key + '-' + input.name;
-    err.id = input.id + '-error';
-    err.className = 'field-error';
-    err.hidden = true;
-    wrap.className = 'field';
-    label.replaceWith(wrap);
-    wrap.append(label, err);
-    input.setAttribute('aria-describedby', err.id);
-  });
-
   function readPlan(key) {
     var plan = { name: planName(key) };
     Object.keys(C.FIELDS).forEach(function (f) { plan[f] = plans[key].querySelector('[name="' + f + '"]').value; });
     return plan;
   }
 
-  // Shows a field's error once it has been left or holds a bad value, so empty untouched fields stay quiet.
-  function showFieldErrors() {
-    var visible = [];
-    amountInputs().forEach(function (input) {
-      var r = C.parseAmount(input.value, C.FIELDS[input.name].required);
-      var show = !r.ok && (touched[input.id] || input.value.trim() !== '');
-      var err = document.getElementById(input.id + '-error');
-      input.setAttribute('aria-invalid', String(show));
-      err.hidden = !show;
-      err.textContent = show ? r.message : '';
-      if (show) visible.push({ input: input, message: r.message });
-    });
-    return visible;
+  // Each amount gets an error line placed between its hint and its input (read before the field).
+  amountInputs().forEach(function (input) {
+    var err = document.createElement('p');
+    err.className = 'hcx-field-error';
+    err.id = input.id + '-error';
+    err.hidden = true;
+    var wrap = input.closest('.hcx-money');
+    wrap.parentNode.insertBefore(err, wrap);
+    input.setAttribute('aria-describedby', input.id + '-hint');
+  });
+
+  /* ---------- Field errors ---------- */
+  function fieldCheck(input) { return C.parseAmount(input.value, C.FIELDS[input.name].required); }
+
+  function showFieldError(input) {
+    var r = fieldCheck(input);
+    var show = !r.ok && (state.touched[input.id] || input.value.trim() !== '');
+    var err = document.getElementById(input.id + '-error');
+    err.hidden = !show;
+    err.textContent = show ? r.message : '';
+    input.setAttribute('aria-invalid', String(show));
+    input.setAttribute('aria-describedby', input.id + '-hint' + (show ? ' ' + err.id : ''));
+    return show ? r.message : null;
   }
 
-  function render() {
-    var a = readPlan('a'), b = readPlan('b');
-    ['a', 'b'].forEach(function (k) {
-      var r = C.parseAmount(plans[k].querySelector('[name="monthlyPremium"]').value, true);
-      plans[k].querySelector('[data-out="annual"]').textContent = r.ok ? money(C.annualPremium(r.value)) : '—';
+  function updateAnnual(key) {
+    var r = C.parseAmount(plans[key].querySelector('[name="monthlyPremium"]').value, true);
+    plans[key].querySelector('[data-out="annual"]').textContent = r.ok ? money(C.annualPremium(r.value)) : 'not entered yet';
+  }
+
+  function renderErrorSummary(key, focus) {
+    var box = plans[key].closest('.hcx-step').querySelector('.hcx-error-summary');
+    var items = [];
+    amountInputs(key).forEach(function (input) {
+      var msg = showFieldError(input);
+      if (msg) items.push('<li><a href="#' + input.id + '">' + esc(C.FIELDS[input.name].label) + ': ' + esc(msg) + '</a></li>');
     });
+    box.hidden = items.length === 0;
+    box.innerHTML = items.length ? '<h3>Please check ' + (items.length === 1 ? '1 amount' : items.length + ' amounts') + '</h3><ul>' + items.join('') + '</ul>' : '';
+    if (items.length && focus) box.focus();
+    return items.length === 0;
+  }
 
-    var shown = showFieldErrors();
-    var r = C.comparePlans(a, b);
-    var status = $('#status'), msgs = $('#messages'), output = $('#output');
-    last = r.ok ? { a: a, b: b, r: r } : null;
-    $('#download').disabled = !r.ok;
-    output.hidden = !r.ok;
+  function validatePlanStep(key) {
+    amountInputs(key).forEach(function (input) { state.touched[input.id] = true; });
+    return renderErrorSummary(key, true);
+  }
 
-    if (!r.ok) {
-      var missing = r.errors.filter(function (e) { return e.code === 'required'; }).length;
-      var bad = r.errors.length - missing;
-      status.className = 'msg ' + (bad ? 'error' : 'empty');
-      status.textContent = bad
-        ? 'Fix ' + bad + ' amount' + (bad > 1 ? 's' : '') + ' to see the comparison.'
-        : missing + ' required amount' + (missing > 1 ? 's' : '') + ' left to enter. Comparison and download unlock when every required field is filled in.';
-      msgs.innerHTML = shown.length ? '<ul class="error-list">' + shown.map(function (s) {
-        var key = s.input.id.charAt(0);
-        return '<li><a href="#' + s.input.id + '">' + esc(planName(key)) + ', ' + esc(C.FIELDS[s.input.name].label) + ':</a> ' + esc(s.message) + '</li>';
-      }).join('') + '</ul>' : '';
-      return;
+  /* ---------- Steps ---------- */
+  function goTo(step) {
+    state.step = step;
+    $$('.hcx-step').forEach(function (s) { s.hidden = Number(s.dataset.step) !== step; });
+    $$('[data-step-marker]').forEach(function (li) {
+      var n = Number(li.dataset.stepMarker);
+      li.classList.toggle('is-done', n < step);
+      li.classList.toggle('is-current', n === step);
+      if (n === step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      li.querySelector('.hcx-progress-num').textContent = n < step ? '✓' : String(n);
+      li.querySelector('.hcx-progress-state').textContent = n < step ? ' (completed)' : n === step ? ' (current step)' : '';
+    });
+    $('#hcx-step-count').textContent = 'Step ' + step + ' of 4: ' + STEP_NAMES[step];
+    renderSampleNote();
+    if (step === 4) renderResults();
+    // Chart and table start open when the app is wide, closed on phones and narrow columns; after that the user's choice is kept.
+    if (step === 4 && !state.moreSet) { state.moreSet = true; $$('[data-more]').forEach(function (d) { d.open = root.clientWidth >= 900; }); }
+    var heading = $('.hcx-step[data-step="' + step + '"] [tabindex="-1"]');
+    root.scrollIntoView({ block: 'start' });
+    heading.focus({ preventScroll: true });
+  }
+
+  function next() {
+    if (state.step === 2) { if (validatePlanStep('a')) goTo(3); return; }
+    if (state.step === 3) {
+      if (!validatePlanStep('b')) return;
+      if (!C.validatePlan(readPlan('a')).ok) { goTo(2); validatePlanStep('a'); return; }
+      goTo(4);
     }
+  }
 
-    status.className = 'msg ok';
-    status.textContent = 'Showing estimated annual totals for ' + a.name + ' and ' + b.name + '.';
-    msgs.innerHTML = r.warnings.a.map(function (w) { return a.name + ': ' + w; })
-      .concat(r.warnings.b.map(function (w) { return b.name + ': ' + w; }))
-      .map(function (w) { return '<p class="msg warn">' + esc(w) + '</p>'; }).join('');
+  /* ---------- Sample status ---------- */
+  var SAMPLE_TEXT = {
+    sample: '<strong>Sample information:</strong> these are made-up numbers, not real plans, quotes or prices.',
+    'edited-sample': '<strong>Edited sample information:</strong> this started from made-up sample numbers and has been changed. It is not a real plan, quote or price.'
+  };
+  function renderSampleNote() {
+    var note = $('#hcx-sample-note');
+    note.hidden = state.sample === 'none' || state.step === 1;
+    note.innerHTML = SAMPLE_TEXT[state.sample] || '';
+  }
+
+  /* ---------- Results ---------- */
+  function renderResults() {
+    var a = readPlan('a'), b = readPlan('b');
+    var r = C.comparePlans(a, b);
+    state.result = r.ok ? { r: r, names: { a: a.name, b: b.name } } : null;
+    if (!r.ok) return;
+
+    var warnings = r.warnings.a.map(function (w) { return a.name + ': ' + w; }).concat(r.warnings.b.map(function (w) { return b.name + ': ' + w; }));
+    $('#hcx-warnings').innerHTML = warnings.map(function (w) { return '<p class="hcx-msg hcx-msg--warn"><strong>Check this:</strong> ' + esc(w) + '</p>'; }).join('');
 
     var max = 0;
     C.SCENARIOS.forEach(function (s) { max = Math.max(max, r.scenarios[s].a.total, r.scenarios[s].b.total); });
-
-    $('#cards').innerHTML = C.SCENARIOS.map(function (s) {
-      var sc = r.scenarios[s];
-      return '<article class="card"><h3>' + LABELS[s] + '</h3><div class="totals">' +
-        '<span>' + esc(a.name) + '<strong>' + money(sc.a.total) + '</strong></span>' +
-        '<span>' + esc(b.name) + '<strong>' + money(sc.b.total) + '</strong></span></div>' +
-        '<p class="verdict">' + esc(verdict(sc, a.name, b.name)) + '</p></article>';
-    }).join('');
-
-    $('#chart').innerHTML = C.SCENARIOS.map(function (s) {
-      var sc = r.scenarios[s];
-      return '<div class="chart-group"><h3>' + LABELS[s] + '</h3>' + bar(a.name, sc.a, max) + bar(b.name, sc.b, max) + '</div>';
-    }).join('');
-
-    $('#table').innerHTML = C.SCENARIOS.map(function (s) {
-      var sc = r.scenarios[s];
-      return row(LABELS[s], a.name, sc.a) + row('', b.name, sc.b);
-    }).join('');
-  }
-
-  function verdict(sc, nameA, nameB) {
-    if (sc.lower === 'tie') return 'Same estimated total';
-    return (sc.lower === 'a' ? nameA : nameB) + ' is lower by ' + money(sc.difference);
-  }
-
-  function bar(name, d, max) {
     var pct = function (n) { return max ? (n / max * 100).toFixed(2) + '%' : '0'; };
-    return '<div class="bar-row"><span class="name" title="' + esc(name) + '">' + esc(name) + '</span><span class="bar">' +
-      '<span class="seg premium" style="width:' + pct(d.premium) + '" title="Premiums: ' + money(d.premium) + '"></span>' +
-      '<span class="seg oop" style="width:' + pct(d.outOfPocket) + '" title="Out-of-pocket: ' + money(d.outOfPocket) + '"></span>' +
-      '</span><span class="val">' + money(d.total) + '</span></div>';
+
+    $('#hcx-cards').innerHTML = C.SCENARIOS.map(function (s) {
+      var sc = r.scenarios[s];
+      var badge = function (k) { return sc.lower === k ? ' <span class="hcx-badge">Lower</span>' : ''; };
+      return '<article class="hcx-result hcx-card"><h3>' + LABELS[s] + '</h3><dl>' +
+        '<div><dt>' + esc(a.name) + badge('a') + '</dt><dd>' + money(sc.a.total) + '</dd></div>' +
+        '<div><dt>' + esc(b.name) + badge('b') + '</dt><dd>' + money(sc.b.total) + '</dd></div></dl>' +
+        '<p class="hcx-verdict">' + esc(S.verdict(sc, a.name, b.name)) + '</p></article>';
+    }).join('');
+
+    $('#hcx-chart-bars').innerHTML = C.SCENARIOS.map(function (s) {
+      var sc = r.scenarios[s];
+      return '<div class="hcx-bars-group"><h3>' + LABELS[s] + '</h3>' + [['a', a.name], ['b', b.name]].map(function (p) {
+        var d = sc[p[0]];
+        return '<div class="hcx-bar-row"><div class="hcx-bar-label"><span>' + esc(p[1]) + '</span><span>' + money(d.total) + '</span></div>' +
+          '<div class="hcx-bar"><span class="hcx-seg hcx-seg--premium" style="width:' + pct(d.premium) + '"></span>' +
+          '<span class="hcx-seg hcx-seg--oop" style="width:' + pct(d.outOfPocket) + '"></span></div></div>';
+      }).join('') + '</div>';
+    }).join('');
+
+    $('#hcx-table-body').innerHTML = C.SCENARIOS.map(function (s) {
+      var sc = r.scenarios[s];
+      return [['a', a.name], ['b', b.name]].map(function (p, i) {
+        var d = sc[p[0]];
+        // Explicit roles keep table semantics when narrow screens restyle rows as blocks; the repeated level is for screen readers only.
+        return '<tr role="row"><th scope="row" role="rowheader"' + (i ? ' class="hcx-repeat"><span class="hcx-sr">' + LABELS[s] + '</span>' : '>' + LABELS[s]) + '</th>' +
+          '<td role="cell" data-label="Plan">' + esc(p[1]) + '</td><td role="cell" data-label="Premiums">' + money(d.premium) +
+          '</td><td role="cell" data-label="Care costs">' + money(d.outOfPocket) + '</td><td role="cell" data-label="Total"><strong>' + money(d.total) + '</strong></td></tr>';
+      }).join('');
+    }).join('');
   }
 
-  function row(usage, name, d) {
-    return '<tr><th scope="row">' + usage + '</th><td>' + esc(name) + '</td><td>' + money(d.premium) + '</td><td>' +
-      money(d.outOfPocket) + '</td><td><strong>' + money(d.total) + '</strong></td></tr>';
+  /* ---------- Print and download: the same summary document ---------- */
+  function summaryHtml() {
+    return S.buildSummaryHtml(state.result.r, state.result.names, { sampleStatus: state.sample, date: new Date() });
+  }
+  // Exposed so tests (and a host site) can intercept output without opening a print dialog or saving a file.
+  window.HCXApp = {
+    print: function (html) {
+      var frame = document.createElement('iframe');
+      frame.title = 'Printable summary';
+      frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+      frame.onload = function () {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+        setTimeout(function () { frame.remove(); }, 1000);
+      };
+      frame.srcdoc = html;
+      document.body.appendChild(frame);
+    },
+    download: function (html) {
+      var url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = 'hcx-cost-comparison.html';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+    }
+  };
+
+  /* ---------- Confirmation dialog ---------- */
+  var dialog = $('#hcx-confirm');
+  function confirmAction(title, text, confirmLabel) {
+    if (typeof dialog.showModal !== 'function') return Promise.resolve(window.confirm(title + '\n\n' + text));
+    $('#hcx-confirm-h').textContent = title;
+    $('#hcx-confirm-text').textContent = text;
+    dialog.querySelector('[value="confirm"]').textContent = confirmLabel;
+    dialog.returnValue = '';
+    return new Promise(function (resolve) {
+      pendingConfirm = resolve;
+      dialog.showModal();
+    });
+  }
+  var pendingConfirm = null;
+  // Settle on the button click itself; the close event (Esc key) is the fallback, always as "cancel" unless confirmed.
+  function settle(confirmed) {
+    var resolve = pendingConfirm;
+    pendingConfirm = null;
+    if (dialog.open) dialog.close(confirmed ? 'confirm' : 'cancel');
+    if (resolve) resolve(confirmed);
+  }
+  dialog.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[value]');
+    if (btn) settle(btn.value === 'confirm');
+  });
+  dialog.addEventListener('close', function () { settle(false); });
+
+  /* ---------- Data changes ---------- */
+  function hasEnteredData() {
+    return amountInputs().some(function (i) { return i.value.trim() !== ''; }) ||
+      planName('a') !== C.blankPlan('a').name || planName('b') !== C.blankPlan('b').name;
   }
 
   function fill(values) {
     ['a', 'b'].forEach(function (k) {
       Object.keys(values[k]).forEach(function (n) { plans[k].querySelector('[name="' + n + '"]').value = values[k][n]; });
+      updateAnnual(k);
     });
-    touched = {};
-    render();
+    state.touched = {};
+    amountInputs().forEach(showFieldError);
+    $$('.hcx-error-summary').forEach(function (b) { b.hidden = true; b.innerHTML = ''; });
   }
 
-  function summaryText() {
-    var r = last.r, names = { a: last.a.name, b: last.b.name };
-    var opt = function (v) { return v == null ? 'not entered' : money(v); };
-    var lines = [
-      'HCX Insurance Cost Explorer: comparison summary',
-      'Created ' + new Date().toLocaleDateString('en-US') + ' with a free educational tool from Health Coverage Xperts',
-      'https://healthcoveragexperts.com/',
-      $('#sample-note').hidden ? '' : 'NOTE: Includes sample data. Hypothetical numbers, not real plans or quotes.',
-      '',
-      'Formula: 12 x monthly premium + your estimated yearly out-of-pocket costs.',
-      'Deductible and out-of-pocket limit are shown for reference and are not added to the totals.',
-      ''
-    ];
-    ['a', 'b'].forEach(function (k) {
-      var v = r.values[k];
-      lines.push(names[k] + ': monthly premium ' + money(v.monthlyPremium) + ' (annual ' + money(C.annualPremium(v.monthlyPremium)) +
-        '), deductible ' + opt(v.deductible) + ', out-of-pocket limit ' + opt(v.oopLimit));
-    });
-    lines.push('');
-    C.SCENARIOS.forEach(function (s) {
-      var sc = r.scenarios[s];
-      lines.push(LABELS[s] + ':');
-      ['a', 'b'].forEach(function (k) {
-        lines.push('  ' + names[k] + ': ' + money(sc[k].premium) + ' premiums + ' + money(sc[k].outOfPocket) + ' out-of-pocket = ' + money(sc[k].total));
+  function loadSample() {
+    var go = function () { fill(C.SAMPLE_PLANS); state.sample = 'sample'; goTo(2); };
+    if (!hasEnteredData()) { go(); return; }
+    confirmAction('Replace your amounts with sample information?',
+      'The sample uses made-up numbers. Anything you have typed for Plan A and Plan B will be replaced.', 'Replace with sample')
+      .then(function (ok) { if (ok) go(); });
+  }
+
+  function startOver() {
+    confirmAction('Start over?', 'This clears the amounts for both plans and takes you back to the start. Nothing is saved, so this cannot be undone.', 'Clear and start over')
+      .then(function (ok) {
+        if (!ok) return;
+        fill({ a: C.blankPlan('a'), b: C.blankPlan('b') });
+        state.sample = 'none';
+        state.result = null;
+        goTo(1);
       });
-      lines.push('  ' + verdict(sc, names.a, names.b));
-    });
-    var warnings = r.warnings.a.map(function (w) { return names.a + ': ' + w; }).concat(r.warnings.b.map(function (w) { return names.b + ': ' + w; }));
-    if (warnings.length) lines.push('', 'Notes:');
-    warnings.forEach(function (w) { lines.push('  - ' + w); });
-    lines.push('',
-      'Premiums, noncovered services, out-of-network care and charges above the allowed amount do not count toward the out-of-pocket limit.',
-      'Educational purposes only. This is not a quote, does not determine eligibility or actual premiums, does not',
-      'recommend a plan and does not guarantee savings or approval. Definitions: https://www.healthcare.gov/glossary/',
-      'Salman Mansoor is a licensed HealthMarkets agent. Insurance plans available through HealthMarkets.');
-    return lines.join('\n');
   }
 
-  form.addEventListener('input', render);
+  /* ---------- Events ---------- */
+  form.addEventListener('submit', function (e) { e.preventDefault(); if (state.step === 2 || state.step === 3) next(); });
+  form.addEventListener('input', function (e) {
+    if (state.sample === 'sample') { state.sample = 'edited-sample'; renderSampleNote(); }
+    var key = e.target.closest('[data-plan]') && e.target.closest('[data-plan]').dataset.plan;
+    if (!key) return;
+    if (e.target.name === 'monthlyPremium') updateAnnual(key);
+    if (e.target.matches('.hcx-money input')) showFieldError(e.target);
+    var box = plans[key].closest('.hcx-step').querySelector('.hcx-error-summary');
+    if (!box.hidden) renderErrorSummary(key, false);
+  });
   form.addEventListener('focusout', function (e) {
-    if (e.target.matches('.money input')) { touched[e.target.id] = true; render(); }
-  });
-  form.addEventListener('submit', function (e) { e.preventDefault(); });
-
-  // Error list links move focus into the field, not just scroll to it.
-  $('#messages').addEventListener('click', function (e) {
-    var link = e.target.closest('a[href^="#"]');
-    if (!link) return;
-    e.preventDefault();
-    document.getElementById(link.getAttribute('href').slice(1)).focus();
+    if (e.target.matches('.hcx-money input')) { state.touched[e.target.id] = true; showFieldError(e.target); }
   });
 
-  $('#sample').addEventListener('click', function () {
-    fill(C.SAMPLE_PLANS);
-    $('#sample-note').hidden = false;
+  root.addEventListener('click', function (e) {
+    var link = e.target.closest('.hcx-error-summary a');
+    if (link) {
+      e.preventDefault();
+      var target = document.getElementById(link.getAttribute('href').slice(1));
+      target.scrollIntoView({ block: 'center' });
+      target.focus({ preventScroll: true });
+      return;
+    }
+    var el = e.target.closest('[data-action]');
+    if (!el) return;
+    var action = el.dataset.action;
+    if (action === 'open-help') {
+      e.preventDefault();
+      var help = $('#hcx-help-estimate');
+      help.open = true;
+      help.querySelector('summary').focus();
+      return;
+    }
+    if (action === 'start') goTo(2);
+    else if (action === 'sample') loadSample();
+    else if (action === 'back') goTo(state.step - 1);
+    else if (action === 'next') next();
+    else if (action === 'edit-a') goTo(2);
+    else if (action === 'edit-b') goTo(3);
+    else if (action === 'reset') startOver();
+    else if (action === 'print' && state.result) window.HCXApp.print(summaryHtml());
+    else if (action === 'download' && state.result) window.HCXApp.download(summaryHtml());
   });
 
-  $('#reset').addEventListener('click', function () {
-    fill({ a: C.blankPlan('a'), b: C.blankPlan('b') });
-    $('#sample-note').hidden = true;
-    plans.a.querySelector('[name="monthlyPremium"]').focus();
+  $('#hcx-text-size').addEventListener('click', function () {
+    var on = this.getAttribute('aria-pressed') !== 'true';
+    this.setAttribute('aria-pressed', String(on));
+    root.classList.toggle('hcx-large-text', on);
   });
 
-  $('#download').addEventListener('click', function () {
-    if (!last) return;
-    var url = URL.createObjectURL(new Blob([summaryText()], { type: 'text/plain;charset=utf-8' }));
-    var link = document.createElement('a');
-    link.href = url;
-    link.download = 'hcx-cost-comparison.txt';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 0);
-  });
+  // ?embed=1 (iframe use): hide the standalone header and footer so the host page keeps one of each. Disclosures stay inside the app.
+  if (/[?&]embed=1\b/.test(window.location.search) && document.body.classList.contains('hcx-page')) document.body.classList.add('hcx-embedded');
 
-  render();
+  // Start on the welcome step without moving focus away from the top of the page.
+  $$('.hcx-step').forEach(function (s) { s.hidden = s.dataset.step !== '1'; });
+  $$('[data-step-marker]').forEach(function (li) {
+    var first = li.dataset.stepMarker === '1';
+    li.classList.toggle('is-current', first);
+    if (first) li.setAttribute('aria-current', 'step');
+    li.querySelector('.hcx-progress-state').textContent = first ? ' (current step)' : '';
+  });
+  $('#hcx-step-count').textContent = 'Step 1 of 4: Welcome';
 })();

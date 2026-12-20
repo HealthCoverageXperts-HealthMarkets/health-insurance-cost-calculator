@@ -1,0 +1,106 @@
+/*
+ * HCX brand system v2: shared by Health Coverage Xperts applications.
+ * Source of truth: healthcoveragexperts.com/assets/style.css (inspected 2026-12-20). Docs: docs/BRAND.md
+ *
+ * Scoped: nothing here styles bare elements on a host page. Element rules apply only inside
+ * .hcx-scope (add it to the app root, header and footer). Tokens are namespaced --hcx-* custom properties.
+ * Copy this file and the logo/favicon files into any new HCX app unchanged; put app layout in the app's own CSS.
+ */
+:root {
+  /* Palette */
+  --hcx-navy: #003c71;        /* footer, dark surfaces, chart "premium" series */
+  --hcx-blue: #0065bd;        /* brand name, headings, links, focus */
+  --hcx-blue-dark: #00539c;   /* hover on blue */
+  --hcx-cyan: #009fda;        /* accents and charts only; never text on white (2.9:1) */
+  --hcx-green: #009639;       /* logo period, accent borders; large text only (3.9:1) */
+  --hcx-green-strong: #007c30;/* primary buttons, positive text (5.4:1 on white) */
+  --hcx-green-dark: #006628;  /* hover on green */
+  --hcx-leaf: #78be43;        /* logo only */
+  --hcx-white: #fff;
+  --hcx-paper: #f7fbfd;       /* page background */
+  --hcx-sky: #e8f5fb;         /* tints, table heads, info notes */
+  --hcx-mint: #f1fbea;        /* positive tints */
+  --hcx-lime: #dff2cc;        /* text selection */
+  --hcx-ink: #263746;         /* body text (12.5:1 on white) */
+  --hcx-muted: #4a5d6b;       /* secondary text (6.9:1 on white; darker than the site's #536675 for older readers) */
+  --hcx-line: #d8e5ed;        /* dividers */
+  --hcx-input-border: #6b879c;/* input borders (3.8:1 non-text contrast; the site's #adc2d1 is too light) */
+  --hcx-secondary-border: #6b879c;
+  --hcx-error: #b13328;
+  --hcx-error-tint: #fdf3f2;
+  --hcx-warn: #6b4700;
+  --hcx-warn-tint: #fff6e0;
+  --hcx-footer-text: #e2edf5;
+  --hcx-footer-rule: #396587;
+
+  /* Type: system sans, as on the site; Georgia italic only for one accented phrase in the H1 */
+  --hcx-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --hcx-font-accent: Georgia, 'Times New Roman', serif;
+
+  /* Shape */
+  --hcx-radius-card: 15px;
+  --hcx-radius-input: 9px;
+  --hcx-radius-pill: 100px;
+  --hcx-shadow: 0 10px 36px rgba(0, 60, 113, .08);
+  --hcx-focus: 0 0 0 3px #fff, 0 0 0 6px var(--hcx-blue);
+}
+
+/* Base, scoped */
+.hcx-scope { font-family: var(--hcx-font); color: var(--hcx-ink); line-height: 1.6; -webkit-text-size-adjust: 100%; }
+.hcx-scope *, .hcx-scope *::before, .hcx-scope *::after { box-sizing: border-box; }
+.hcx-scope :where(h1, h2, h3) { font-family: var(--hcx-font); font-weight: 600; text-transform: none; line-height: 1.2; letter-spacing: -.02em; color: var(--hcx-ink); }
+.hcx-scope :where(h1) { color: var(--hcx-blue); letter-spacing: -.03em; }
+.hcx-scope :where(h1 em) { font-family: var(--hcx-font-accent); font-style: italic; font-weight: 400; color: var(--hcx-green-strong); letter-spacing: -.01em; }
+.hcx-scope :where(a) { color: var(--hcx-blue); text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+.hcx-scope :where(a:hover) { color: var(--hcx-green-strong); text-decoration-thickness: 2px; }
+.hcx-scope ::selection { background: var(--hcx-lime); color: var(--hcx-navy); }
+.hcx-scope :focus-visible { outline: 3px solid var(--hcx-blue); outline-offset: 3px; }
+
+/* Logo lockup: mark + "Health Coverage / Xperts." + legal entity. Mark = assets/hcx-logo-mark.svg, never redrawn. */
+.hcx-brand { display: inline-grid; grid-template-columns: auto auto; align-items: center; column-gap: 8px; row-gap: 4px; text-decoration: none; color: inherit; line-height: 1; font-family: var(--hcx-font); }
+.hcx-brand:hover { color: inherit; }
+.hcx-brand-mark { width: 46px; height: 46px; display: block; }
+.hcx-brand-text { display: flex; flex-direction: column; gap: 4px; }
+.hcx-brand-topline { font-size: 11px; letter-spacing: .07em; font-weight: 600; color: #354d5e; }
+.hcx-brand-name { font-size: 30px; letter-spacing: -.075em; font-weight: 750; color: var(--hcx-blue); }
+.hcx-brand-period { color: var(--hcx-green); }
+.hcx-brand-legal { grid-column: 1 / -1; font-size: 11px; font-weight: 500; color: var(--hcx-muted); white-space: nowrap; }
+.hcx-on-dark .hcx-brand-mark { background: #fff; border-radius: 12px; padding: 3px; }
+.hcx-on-dark .hcx-brand-topline, .hcx-on-dark .hcx-brand-name { color: #fff; }
+.hcx-on-dark .hcx-brand-period { color: #9bdb6e; }
+.hcx-on-dark .hcx-brand-legal { color: #d6e9f5; }
+
+/* Header and footer */
+.hcx-header { background: #fff; border-bottom: 1px solid var(--hcx-line); }
+.hcx-footer { background: var(--hcx-navy); color: var(--hcx-footer-text); }
+.hcx-footer :where(a) { color: #fff; }
+.hcx-footer :where(a:hover) { color: #fff; }
+.hcx-footer :focus-visible { outline-color: #fff; }
+
+/* Eyebrow: sentence case and readable size (no tiny uppercase for accessible tools) */
+.hcx-eyebrow { display: flex; align-items: center; gap: 10px; font-size: .9em; font-weight: 600; color: var(--hcx-blue); margin: 0 0 .6em; }
+.hcx-eyebrow::before { content: ''; width: 24px; height: 2px; background: currentColor; flex: none; }
+
+/* Buttons: green pill for the main action, outlined pill for the rest. Min 48px tall. */
+.hcx-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5em; min-height: 48px; padding: .6em 1.3em; border-radius: var(--hcx-radius-pill); border: 2px solid var(--hcx-green-strong); background: var(--hcx-green-strong); color: #fff; font: 600 1em/1.3 var(--hcx-font); cursor: pointer; text-decoration: none; text-align: center; text-transform: none; letter-spacing: normal; }
+.hcx-btn:hover { background: var(--hcx-green-dark); border-color: var(--hcx-green-dark); color: #fff; }
+.hcx-btn:focus-visible { outline: 3px solid var(--hcx-blue); outline-offset: 3px; }
+.hcx-btn--secondary { background: #fff; color: var(--hcx-blue); border-color: var(--hcx-secondary-border); }
+.hcx-btn--secondary:hover { background: var(--hcx-sky); border-color: var(--hcx-blue); color: var(--hcx-blue-dark); }
+.hcx-btn--quiet { background: transparent; color: var(--hcx-blue); border-color: transparent; text-decoration: underline; text-underline-offset: .2em; padding-inline: .6em; }
+.hcx-btn--quiet:hover { background: var(--hcx-sky); border-color: transparent; color: var(--hcx-blue-dark); }
+.hcx-btn:disabled { background: #e9eef2; border-color: #c5d1da; color: #56656f; cursor: not-allowed; }
+
+/* Surfaces and inputs */
+.hcx-card { background: #fff; border-radius: var(--hcx-radius-card); box-shadow: var(--hcx-shadow); border: 1px solid var(--hcx-line); }
+.hcx-input { width: 100%; min-width: 0; min-height: 52px; font: inherit; font-size: 1em; color: var(--hcx-ink); background: #fff; border: 2px solid var(--hcx-input-border); border-radius: var(--hcx-radius-input); padding: .5em .7em; }
+.hcx-input:hover { border-color: var(--hcx-blue); }
+.hcx-input:focus { border-color: var(--hcx-blue); outline: 3px solid var(--hcx-blue); outline-offset: 2px; }
+.hcx-input[aria-invalid="true"] { border-color: var(--hcx-error); background: var(--hcx-error-tint); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hcx-scope *, .hcx-scope *::before, .hcx-scope *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+@media (forced-colors: active) {
+  .hcx-btn, .hcx-input, .hcx-card { border-color: CanvasText; }
+}

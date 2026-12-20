@@ -1,6 +1,6 @@
 /*
  * HCX Insurance Cost Explorer: calculation logic (v1.1).
- * Pure functions, no DOM. Loaded as a classic script in the browser (window.HCXCalc)
+ * Pure functions, no DOM (v1.3). Loaded as a classic script in the browser (window.HCXCalc)
  * and with require() in Node tests.
  *
  * Formula: annual estimated total = 12 × monthly premium + estimated annual out-of-pocket expenses.
@@ -76,6 +76,12 @@
     var warnings = [];
     if (v.oopLimit != null && v.deductible != null && v.deductible > v.oopLimit) {
       warnings.push('The deductible is higher than the out-of-pocket limit. Check both values.');
+    }
+    if (v.low > v.moderate) {
+      warnings.push('The low use estimate is higher than the moderate use estimate. Usually it is lower. Check both amounts.');
+    }
+    if (v.moderate > v.high) {
+      warnings.push('The moderate use estimate is higher than the high use estimate. Usually it is lower. Check both amounts.');
     }
     if (v.oopLimit != null) {
       SCENARIOS.forEach(function (s) {

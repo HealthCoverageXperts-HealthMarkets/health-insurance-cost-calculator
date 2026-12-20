@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mock host website (embed test)</title>
+  <link rel="icon" href="data:,">
+  <!-- A stand-in for a host website: its own header and footer with the same generic class names, and blunt global CSS. -->
+  <style>
+    * { box-sizing: content-box; }
+    body { margin: 0; font: 14px/1.2 Georgia, serif; color: #333; background: #fafafa; }
+    .site-header { background: rgb(20, 20, 20); color: #fff; padding: 4px 8px; }
+    .site-header .header-inner { display: block; padding: 0; }
+    .header-links { display: block; font-size: 12px; }
+    .header-links a { color: #fff; min-height: 0; }
+    .site-footer { background: rgb(200, 0, 0); color: #fff; font-size: 12px; padding: 4px 8px; margin: 0; }
+    .content { max-width: 900px; margin: 0 auto; padding: 8px; }
+    button { height: 30px; background: red; color: yellow; border-radius: 0; text-transform: uppercase; font-size: 11px; }
+    input { height: 20px; border: none; font-size: 11px; }
+    h1, h2, h3 { text-transform: uppercase; font-family: Impact, sans-serif; color: purple; }
+    p { margin: 30px 0; font-size: 13px; }
+    a { color: orange; }
+    table { border: 5px solid black; }
+    summary { font-size: 10px; }
+    ul { list-style: square; }
+    [hidden] { display: block; }
+    .hidden, .card, .btn, .wrap { display: none; }
+  </style>
+  <link rel="stylesheet" href="../assets/hcx-brand.css">
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+  <header class="site-header"><div class="header-inner"><strong>Host website</strong> <nav class="header-links"><a href="#">Home</a> <a href="#">Plans</a></nav></div></header>
+  <main class="content">
+    <p class="host-intro">Host page text above the tool.</p>
+    <div id="slot"></div>
+  </main>
+  <footer class="site-footer"><p>Host footer</p></footer>
+  <script>
+    // ?narrow: the tool sits in a 420px column on a wide page (sidebar layouts); its layout must follow the column, not the window.
+    if (/narrow/.test(location.search)) document.querySelector('.content').style.maxWidth = '420px';
+    // Inject the real app block from index.html (as docs/INTEGRATION.md option 4 describes), fixing relative paths for this folder.
+    fetch('../index.html').then(function (r) { return r.text(); }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      var app = doc.getElementById('hcx-cost-explorer');
+      app.querySelectorAll('img[src^="assets/"]').forEach(function (i) { i.setAttribute('src', '../' + i.getAttribute('src')); });
+      document.getElementById('slot').appendChild(document.importNode(app, true));
+      ['../js/calc.js', '../js/summary.js', '../js/app.js'].reduce(function (p, src) {
+        return p.then(function () { return new Promise(function (ok) { var s = document.createElement('script'); s.src = src; s.onload = ok; document.body.appendChild(s); }); });
+      }, Promise.resolve()).then(function () { window.hcxReady = true; });
+    });
+  </script>
+</body>
+</html>

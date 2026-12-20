@@ -131,3 +131,38 @@ test('sample data is complete and valid', () => {
   assert.deepEqual([r.scenarios.low.a.total, r.scenarios.moderate.a.total, r.scenarios.high.a.total], [4240, 7340, 13040]);
   assert.deepEqual([r.scenarios.low.b.total, r.scenarios.moderate.b.total, r.scenarios.high.b.total], [6370, 7920, 11120]);
 });
+
+test('warns when low, moderate and high estimates are out of order', () => {
+  const v = (low, moderate, high) => C.planWarnings({ deductible: null, oopLimit: null, low, moderate, high });
+  assert.deepEqual(v(100, 200, 300), []);
+  assert.deepEqual(v(0, 0, 0), [], 'equal amounts are fine');
+  assert.match(v(500, 200, 300)[0], /low use estimate is higher than the moderate/);
+  assert.match(v(100, 400, 300)[0], /moderate use estimate is higher than the high/);
+  assert.equal(v(900, 500, 100).length, 2);
+  // Comes through comparePlans, without changing any totals.
+  const r = C.comparePlans(plan({ low: '5000', moderate: '3000', high: '9000' }), plan());
+  assert.equal(r.warnings.a.length, 1);
+  assert.equal(r.scenarios.low.a.total, 3600 + 5000);
+});
+
+test('calculations are consistent: totals = premiums + out-of-pocket, difference = |A − B|, for random valid inputs', () => {
+  let seed = 7;
+  const rnd = (max) => { seed = (seed * 16807) % 2147483647; return Math.round((seed / 2147483647) * max * 100) / 100; };
+  for (let i = 0; i < 500; i++) {
+    const p = () => plan({ monthlyPremium: String(rnd(3000)), low: String(rnd(2000)), moderate: String(rnd(8000)), high: String(rnd(20000)) });
+    const r = C.comparePlans(p(), p());
+    for (const s of C.SCENARIOS) {
+      const sc = r.scenarios[s];
+      for (const k of ['a', 'b']) assert.equal(Math.round(sc[k].total * 100), Math.round(sc[k].premium * 100) + Math.round(sc[k].outOfPocket * 100));
+      assert.equal(Math.round(sc.difference * 100), Math.abs(Math.round(sc.a.total * 100) - Math.round(sc.b.total * 100)));
+      assert.equal(sc.lower, sc.a.total < sc.b.total ? 'a' : sc.b.total < sc.a.total ? 'b' : 'tie');
+    }
+  }
+});
+
+test('long plan names do not affect calculations', () => {
+  const long = 'A'.repeat(40);
+  const r = C.comparePlans(plan({ name: long }), plan({ name: long + ' (copy)' }));
+  assert.ok(r.ok);
+  assert.equal(r.scenarios.low.lower, 'tie');
+});

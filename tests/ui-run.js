@@ -1,34 +1,27 @@
 'use strict';
 // Runs tests/ui-check.html in headless Chrome against a throwaway local server. No npm dependencies.
 // Usage: npm run test:ui   (set CHROME=/path/to/chrome if it isn't found)
-const http = require('node:http');
-const fs = require('node:fs');
-const path = require('node:path');
 const { execFile } = require('node:child_process');
+const { start, findChrome } = require('./static-server.js');
 
-const root = path.join(__dirname, '..');
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
-const chrome = process.env.CHROME || ['google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser']
-  .find((c) => require('node:child_process').spawnSync('which', [c]).status === 0);
-if (!chrome) { console.error('No Chrome/Chromium found. Set CHROME=/path/to/chrome.'); process.exit(2); }
+const chrome = findChrome();
+if (!chrome) { console.error('FAIL no Chrome/Chromium found. Set CHROME=/path/to/chrome.'); process.exit(2); }
 
-const server = http.createServer((req, res) => {
-  const file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
-  if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
-  fs.readFile(file, (err, body) => {
-    if (err) { res.writeHead(404).end(); return; }
-    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }).end(body);
-  });
-});
-
-server.listen(0, '127.0.0.1', () => {
-  const url = `http://127.0.0.1:${server.address().port}/tests/ui-check.html`;
-  execFile(chrome, ['--headless=new', '--disable-gpu', '--no-sandbox', '--virtual-time-budget=10000', '--dump-dom', url],
-    { timeout: 60000 }, (err, stdout) => {
+start().then(({ server, base }) => {
+  execFile(chrome, ['--headless=new', '--disable-gpu', '--no-sandbox', '--enable-logging=stderr', '--v=0', '--virtual-time-budget=30000', '--dump-dom', `${base}/tests/ui-check.html`],
+    { timeout: 120000, maxBuffer: 1 << 24 }, (err, stdout, stderr) => {
       server.close();
       const m = /<pre id="result">([\s\S]*?)<\/pre>/.exec(stdout || '');
-      const text = m ? m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"') : `No result. ${err || ''}`;
-      console.log(text);
-      process.exit(/FAIL|No result|running/.test(text) ? 1 : 0);
+      const text = m ? m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'") : '';
+      const totals = /(\d+) passed, (\d+) failed\s*$/.exec(text);
+      // A crashed or unlaunched browser, or a page that never finished, is a failure. Never report the console check as PASS then.
+      if (err || !totals || Number(totals[1]) === 0) {
+        console.log(`${text}\nFAIL browser run did not complete${err ? `: ${err.message}` : ''}`);
+        process.exit(1);
+      }
+      // Page errors from any frame (the app runs in iframes) show up in Chrome's console log.
+      const consoleErrors = (stderr || '').split('\n').filter((l) => /CONSOLE/.test(l) && /Uncaught|Error/.test(l));
+      console.log(`${text}\n${consoleErrors.length ? 'FAIL console errors:\n' + consoleErrors.join('\n') : 'PASS no console errors'}`);
+      process.exit(Number(totals[2]) > 0 || consoleErrors.length ? 1 : 0);
     });
 });

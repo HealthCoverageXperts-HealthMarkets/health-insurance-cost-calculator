@@ -3,9 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Health Insurance Cost Comparison Calculator | Health Coverage Xperts</title>
-  <meta name="description" content="Compare two health insurance plans side by side. Enter premiums and your own out-of-pocket estimates for low, moderate and high use to see estimated annual totals. Free educational tool.">
-  <meta name="theme-color" content="#003c71">
+  <title>Health Insurance Cost Comparison Calculator | HCX Insurance Cost Explorer</title>
+  <meta name="description" content="Compare the estimated yearly cost of two health insurance plans, step by step. Enter each plan's monthly premium and your own cost estimates for low, moderate and high use. Free, educational, no sign-up.">
+  <meta name="theme-color" content="#ffffff">
+  <!-- At deployment, once HCX approves the final URL, add:
+       <link rel="canonical" href="FINAL-URL">  <meta property="og:url" content="FINAL-URL">
+       and make og:image absolute (FINAL-URL + assets/social-preview.jpg). See docs/INTEGRATION.md. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Health Coverage Xperts">
+  <meta property="og:title" content="Compare two health insurance plans' yearly costs | HCX Insurance Cost Explorer">
+  <meta property="og:description" content="A free, step-by-step educational tool from Health Coverage Xperts. The calculator does not save or send the amounts you enter.">
+  <meta property="og:image" content="assets/social-preview.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Health Coverage Xperts logo with the title HCX Insurance Cost Explorer: compare two health plans' yearly costs">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/favicon.ico" sizes="48x48">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="preload" as="image" href="assets/insurance-compare-hero.webp" type="image/webp">
+  <link rel="stylesheet" href="assets/hcx-brand.css">
   <link rel="stylesheet" href="css/styles.css">
   <script type="application/ld+json">
   {
@@ -14,154 +31,341 @@
     "name": "HCX Insurance Cost Explorer",
     "applicationCategory": "FinanceApplication",
     "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "inLanguage": "en-US",
     "isAccessibleForFree": true,
-    "description": "Educational calculator that compares the estimated annual cost of two hypothetical health insurance plans across low, moderate and high healthcare use.",
-    "publisher": { "@type": "Organization", "name": "Health Coverage Xperts", "url": "https://healthcoveragexperts.com/" }
+    "description": "Educational calculator that compares the estimated yearly cost of two health insurance plans across low, moderate and high healthcare use. It does not provide quotes or check eligibility.",
+    "publisher": { "@type": "Organization", "name": "Health Coverage Xperts", "legalName": "Thrifty Insurance Services Inc.", "url": "https://healthcoveragexperts.com/" }
   }
   </script>
 </head>
-<body>
-  <a class="skip" href="#main">Skip to calculator</a>
+<body class="hcx-page">
+  <a class="hcx-skip" href="#hcx-cost-explorer">Skip to the cost explorer</a>
 
-  <header class="site-header">
-    <div class="wrap">
-      <a class="brand" href="https://healthcoveragexperts.com/">Health Coverage<b>Xperts</b></a>
-      <span class="tag">Insurance Cost Explorer</span>
+  <header class="hcx-header hcx-scope site-header">
+    <div class="hcx-wrap header-inner">
+      <a class="hcx-brand" href="https://healthcoveragexperts.com/">
+        <img class="hcx-brand-mark" src="assets/hcx-logo-mark.svg" alt="" width="46" height="46">
+        <span class="hcx-brand-text"><span class="hcx-brand-topline">Health Coverage</span> <span class="hcx-brand-name">Xperts<span class="hcx-brand-period">.</span></span></span>
+        <span class="hcx-brand-legal">Thrifty Insurance Services Inc.<span class="hcx-sr"> (home page)</span></span>
+      </a>
+      <nav class="header-links" aria-label="Health Coverage Xperts">
+        <a href="https://healthcoveragexperts.com/">Return to HCX website</a>
+        <a href="https://healthcoveragexperts.com/contact/">Contact HCX</a>
+      </nav>
     </div>
   </header>
 
-  <main id="main" class="wrap">
-    <section class="intro">
-      <h1>Compare health insurance costs for a year</h1>
-      <p>Enter two plans and your own cost estimates. See what a low, moderate or high-use year could cost in total. For education only. Your numbers stay in your browser.</p>
-    </section>
+  <main id="main">
+    <!-- App root. Everything inside is scoped to .hcx-app, so it can be dropped into a page on healthcoveragexperts.com. -->
+    <!-- data-clarity-mask / data-hj-suppress / data-private ask common session-recording tools to mask this block. A backstop only: turn recording off on this page. -->
+    <div class="hcx-app hcx-scope" id="hcx-cost-explorer" data-hcx-app data-clarity-mask="true" data-hj-suppress data-private>
+      <div class="hcx-wrap">
+        <div class="hcx-app-bar">
+          <p class="hcx-app-title">HCX Insurance Cost Explorer</p>
+          <button type="button" class="hcx-btn hcx-btn--secondary hcx-text-size" id="hcx-text-size" aria-pressed="false">Larger text</button>
+        </div>
 
-    <div class="toolbar" role="group" aria-label="Calculator actions">
-      <button type="button" id="sample" class="btn">Load sample data</button>
-      <button type="button" id="reset" class="btn btn-ghost">Reset</button>
-      <button type="button" id="download" class="btn btn-ghost" disabled aria-describedby="status">Download summary</button>
+        <noscript><p class="hcx-msg hcx-msg--error">This calculator needs JavaScript turned on.</p></noscript>
+
+        <nav class="hcx-progress" aria-label="Steps">
+          <ol>
+            <li data-step-marker="1"><span class="hcx-progress-num" aria-hidden="true">1</span><span class="hcx-progress-label">Welcome</span><span class="hcx-sr hcx-progress-state"></span></li>
+            <li data-step-marker="2"><span class="hcx-progress-num" aria-hidden="true">2</span><span class="hcx-progress-label">Plan A</span><span class="hcx-sr hcx-progress-state"></span></li>
+            <li data-step-marker="3"><span class="hcx-progress-num" aria-hidden="true">3</span><span class="hcx-progress-label">Plan B</span><span class="hcx-sr hcx-progress-state"></span></li>
+            <li data-step-marker="4"><span class="hcx-progress-num" aria-hidden="true">4</span><span class="hcx-progress-label">Results</span><span class="hcx-sr hcx-progress-state"></span></li>
+          </ol>
+          <p class="hcx-step-count" id="hcx-step-count">Step 1 of 4</p>
+        </nav>
+
+        <p class="hcx-msg hcx-msg--sample" id="hcx-sample-note" hidden></p>
+
+        <form id="hcx-form" novalidate>
+
+          <!-- Step 1: Welcome -->
+          <section class="hcx-step" data-step="1" aria-labelledby="hcx-step-1-h">
+            <div class="hcx-welcome">
+              <div class="hcx-welcome-text">
+                <h1 id="hcx-step-1-h" tabindex="-1">Compare the <em>yearly cost</em> of two health insurance plans</h1>
+                <p class="hcx-lead">Enter each plan's monthly premium and what you think you'd pay for care. See what each plan could cost in a year with low, moderate or high use.</p>
+                <div class="hcx-actions">
+                  <button type="button" class="hcx-btn" data-action="start">Start comparison</button>
+                  <button type="button" class="hcx-btn hcx-btn--secondary" data-action="sample">Try sample information</button>
+                </div>
+                <ul class="hcx-facts">
+                  <li>About 5 minutes, one plan at a time</li>
+                  <li>No sign-up and no personal details needed</li>
+                  <li>The calculator doesn't save or send your amounts</li>
+                </ul>
+              </div>
+              <img class="hcx-hero" src="assets/insurance-compare-hero.webp" alt="" width="960" height="640" decoding="async" fetchpriority="high">
+            </div>
+
+            <div class="hcx-prepare hcx-card">
+              <img src="assets/prepare-your-information.webp" alt="" width="520" height="520" loading="lazy" decoding="async">
+              <div>
+                <h2>What you'll need</h2>
+                <ul class="hcx-checklist">
+                  <li>Each plan's <strong>monthly premium</strong></li>
+                  <li>A rough idea of what you'd pay for care in a year: doctor visits, prescriptions, any planned treatment</li>
+                  <li>If you have them, each plan's <strong>deductible</strong> and <strong>out-of-pocket limit</strong> (optional)</li>
+                </ul>
+                <p><strong>Compare like with like.</strong> Both plans should cover the same people, the same 12 months and the same premium basis. For example, use both premiums before any savings, or both after.</p>
+                <p class="hcx-muted">This works for any two plans you can describe by premium and estimated costs. It is not a Medicare plan finder and does not check eligibility.</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Steps 2 and 3: one plan each. Identical markup; app.js reads them by data-plan. -->
+          <section class="hcx-step" data-step="2" aria-labelledby="hcx-step-2-h" hidden>
+            <h2 id="hcx-step-2-h" class="hcx-step-heading" tabindex="-1">Plan A</h2>
+            <p class="hcx-step-intro">Enter the first plan's costs. All amounts are in US dollars. Amounts marked (required) need a number; enter 0 if there's none. You can come back and change them later.</p>
+            <div class="hcx-error-summary" role="alert" tabindex="-1" hidden></div>
+            <fieldset class="hcx-plan" data-plan="a">
+              <legend class="hcx-sr">Plan A amounts</legend>
+              <div class="hcx-field">
+                <label for="hcx-a-name">Plan name <span class="hcx-optional">(optional)</span></label>
+                <p class="hcx-hint" id="hcx-a-name-hint">A short label, such as "Gold PPO". Don't enter personal or sensitive information, like your name, member ID or health details.</p>
+                <input class="hcx-input hcx-plan-name" id="hcx-a-name" name="name" value="Plan A" maxlength="40" autocomplete="off" aria-describedby="hcx-a-name-hint">
+              </div>
+              <div class="hcx-field" data-field="monthlyPremium">
+                <label for="hcx-a-monthlyPremium">Monthly premium <span class="hcx-req">(required)</span></label>
+                <p class="hcx-hint" id="hcx-a-monthlyPremium-hint">What you pay each month to keep the plan, in US dollars. Enter 0 if it's $0.</p>
+                <span class="hcx-money"><input class="hcx-input" id="hcx-a-monthlyPremium" name="monthlyPremium" inputmode="decimal" autocomplete="off" required></span>
+                <p class="hcx-derived">Yearly premium: <output data-out="annual">not entered yet</output></p>
+              </div>
+              <fieldset class="hcx-group">
+                <legend>Your estimated yearly costs for care</legend>
+                <p class="hcx-hint">Picture the care you might use in a year at each level. Enter what you'd pay yourself for it under this plan: deductible, copays, coinsurance, prescriptions and anything the plan doesn't cover. Don't include premiums. You'll price the same care for Plan B. <a href="#hcx-help-estimate" data-action="open-help">How to estimate these</a></p>
+                <div class="hcx-field" data-field="low">
+                  <label for="hcx-a-low">Low use <span class="hcx-req">(required)</span></label>
+                  <p class="hcx-hint" id="hcx-a-low-hint">A healthy year: a checkup or two and any regular prescriptions. <span class="hcx-example">Made-up example: two visits with a $30 copay ($60) plus a $15 prescription each month ($180) = $240.</span></p>
+                  <span class="hcx-money"><input class="hcx-input" id="hcx-a-low" name="low" inputmode="decimal" autocomplete="off" required></span>
+                </div>
+                <div class="hcx-field" data-field="moderate">
+                  <label for="hcx-a-moderate">Moderate use <span class="hcx-req">(required)</span></label>
+                  <p class="hcx-hint" id="hcx-a-moderate-hint">Some extra care: a few more visits, tests or a minor procedure. <span class="hcx-example">Made-up example: the $240 above, two more visits ($60) and a scan you pay $1,320 for under the deductible = $1,620.</span></p>
+                  <span class="hcx-money"><input class="hcx-input" id="hcx-a-moderate" name="moderate" inputmode="decimal" autocomplete="off" required></span>
+                </div>
+                <div class="hcx-field" data-field="high">
+                  <label for="hcx-a-high">High use <span class="hcx-req">(required)</span></label>
+                  <p class="hcx-hint" id="hcx-a-high-hint">A year with a hospital stay or major treatment. <span class="hcx-example">Made-up example: a hospital stay that reaches the plan's $8,000 out-of-pocket limit = $8,000, plus anything the plan doesn't cover.</span></p>
+                  <span class="hcx-money"><input class="hcx-input" id="hcx-a-high" name="high" inputmode="decimal" autocomplete="off" required></span>
+                </div>
+              </fieldset>
+              <fieldset class="hcx-group hcx-group--optional">
+                <legend>Optional reference amounts</legend>
+                <p class="hcx-hint">You can leave these blank. They are <strong>not added to the totals</strong>; they only help check your estimates.</p>
+                <div class="hcx-field" data-field="deductible">
+                  <label for="hcx-a-deductible">Deductible <span class="hcx-optional">(optional)</span></label>
+                  <p class="hcx-hint" id="hcx-a-deductible-hint">What you pay for covered care before the plan starts to pay.</p>
+                  <span class="hcx-money"><input class="hcx-input" id="hcx-a-deductible" name="deductible" inputmode="decimal" autocomplete="off"></span>
+                </div>
+                <div class="hcx-field" data-field="oopLimit">
+                  <label for="hcx-a-oopLimit">Out-of-pocket limit <span class="hcx-optional">(optional)</span></label>
+                  <p class="hcx-hint" id="hcx-a-oopLimit-hint">The most you'd pay for covered, in-network care in a year. Premiums don't count toward it.</p>
+                  <span class="hcx-money"><input class="hcx-input" id="hcx-a-oopLimit" name="oopLimit" inputmode="decimal" autocomplete="off"></span>
+                </div>
+              </fieldset>
+            </fieldset>
+            <div class="hcx-step-nav">
+              <button type="button" class="hcx-btn" data-action="next">Continue to Plan B</button>
+              <button type="button" class="hcx-btn hcx-btn--secondary" data-action="back">Back</button>
+            </div>
+          </section>
+
+          <section class="hcx-step" data-step="3" aria-labelledby="hcx-step-3-h" hidden>
+            <h2 id="hcx-step-3-h" class="hcx-step-heading" tabindex="-1">Plan B</h2>
+            <p class="hcx-step-intro">Enter the second plan's costs for the same people, the same 12 months and the same premium basis as Plan A. All amounts are in US dollars. Amounts marked (required) need a number; enter 0 if there's none.</p>
+            <div class="hcx-error-summary" role="alert" tabindex="-1" hidden></div>
+            <fieldset class="hcx-plan" data-plan="b">
+              <legend class="hcx-sr">Plan B amounts</legend>
+              <div class="hcx-field">
+                <label for="hcx-b-name">Plan name <span class="hcx-optional">(optional)</span></label>
+                <p class="hcx-hint" id="hcx-b-name-hint">A short label, such as "Gold PPO". Don't enter personal or sensitive information, like your name, member ID or health details.</p>
+                <input class="hcx-input hcx-plan-name" id="hcx-b-name" name="name" value="Plan B" maxlength="40" autocomplete="off" aria-describedby="hcx-b-name-hint">
+              </div>
+              <div class="hcx-field" data-field="monthlyPremium">
+                <label for="hcx-b-monthlyPremium">Monthly premium <span class="hcx-req">(required)</span></label>
+                <p class="hcx-hint" id="hcx-b-monthlyPremium-hint">What you pay each month to keep the plan, in US dollars. Enter 0 if it's $0.</p>
+                <span class="hcx-money"><input class="hcx-input" id="hcx-b-monthlyPremium" name="monthlyPremium" inputmode="decimal" autocomplete="off" required></span>
+                <p class="hcx-derived">Yearly premium: <output data-out="annual">not entered yet</output></p>
+              </div>
+              <fieldset class="hcx-group">
+                <legend>Your estimated yearly costs for care</legend>
+                <p class="hcx-hint"><strong>Use the same care you pictured for Plan A</strong> at each level, so the plans are compared on the same use. Enter what that care would cost you under this plan. Don't include premiums. <a href="#hcx-help-estimate" data-action="open-help">How to estimate these</a></p>
+                <div class="hcx-field" data-field="low">
+                  <label for="hcx-b-low">Low use <span class="hcx-req">(required)</span></label>
+                  <p class="hcx-hint" id="hcx-b-low-hint">A healthy year: a checkup or two and any regular prescriptions. <span class="hcx-example">Made-up example: two visits with a $30 copay ($60) plus a $15 prescription each month ($180) = $240.</span></p>
+                  <span class="hcx-money"><input class="hcx-input" id="hcx-b-low" name="low" inputmode="decimal" autocomplete="off" required></span>
+                </div>
+                <div class="hcx-field" data-field="moderate">
+                  <label for="hcx-b-moderate">Moderate use <span class="hcx-req">(required)</span></label>
+                  <p class="hcx-hint" id="hcx-b-moderate-hint">Some extra care: a few more visits, tests or a minor procedure. <span class="hcx-example">Made-up example: the $240 above, two more visits ($60) and a scan you pay $1,320 for under the deductible = $1,620.</span></p>
+                  <span class="hcx-money"><input class="hcx-input" id="hcx-b-moderate" name="moderate" inputmode="decimal" autocomplete="off" required></span>
+                </div>
+                <div class="hcx-field" data-field="high">
+                  <label for="hcx-b-high">High use <span class="hcx-req">(required)</span></label>
+                  <p class="hcx-hint" id="hcx-b-high-hint">A year with a hospital stay or major treatment. <span class="hcx-example">Made-up example: a hospital stay that reaches the plan's $8,000 out-of-pocket limit = $8,000, plus anything the plan doesn't cover.</span></p>
+                  <span class="hcx-money"><input class="hcx-input" id="hcx-b-high" name="high" inputmode="decimal" autocomplete="off" required></span>
+                </div>
+              </fieldset>
+              <fieldset class="hcx-group hcx-group--optional">
+                <legend>Optional reference amounts</legend>
+                <p class="hcx-hint">You can leave these blank. They are <strong>not added to the totals</strong>; they only help check your estimates.</p>
+                <div class="hcx-field" data-field="deductible">
+                  <label for="hcx-b-deductible">Deductible <span class="hcx-optional">(optional)</span></label>
+                  <p class="hcx-hint" id="hcx-b-deductible-hint">What you pay for covered care before the plan starts to pay.</p>
+                  <span class="hcx-money"><input class="hcx-input" id="hcx-b-deductible" name="deductible" inputmode="decimal" autocomplete="off"></span>
+                </div>
+                <div class="hcx-field" data-field="oopLimit">
+                  <label for="hcx-b-oopLimit">Out-of-pocket limit <span class="hcx-optional">(optional)</span></label>
+                  <p class="hcx-hint" id="hcx-b-oopLimit-hint">The most you'd pay for covered, in-network care in a year. Premiums don't count toward it.</p>
+                  <span class="hcx-money"><input class="hcx-input" id="hcx-b-oopLimit" name="oopLimit" inputmode="decimal" autocomplete="off"></span>
+                </div>
+              </fieldset>
+            </fieldset>
+            <div class="hcx-step-nav">
+              <button type="button" class="hcx-btn" data-action="next">See results</button>
+              <button type="button" class="hcx-btn hcx-btn--secondary" data-action="back">Back to Plan A</button>
+            </div>
+          </section>
+
+          <!-- Step 4: Results -->
+          <section class="hcx-step" data-step="4" aria-labelledby="hcx-step-4-h" hidden>
+            <h2 id="hcx-step-4-h" class="hcx-step-heading" tabindex="-1">Your estimated yearly costs</h2>
+            <p class="hcx-step-intro">Each total is 12 × the monthly premium plus your estimate for that level of care. These are estimates from your numbers, not quotes.</p>
+            <div id="hcx-warnings"></div>
+            <div id="hcx-cards" class="hcx-cards"></div>
+
+            <div class="hcx-results-actions">
+              <div class="hcx-actions">
+                <button type="button" class="hcx-btn" data-action="print">Print summary</button>
+                <button type="button" class="hcx-btn hcx-btn--secondary" data-action="download">Download summary</button>
+              </div>
+              <div class="hcx-actions">
+                <button type="button" class="hcx-btn hcx-btn--secondary" data-action="edit-a">Edit Plan A amounts</button>
+                <button type="button" class="hcx-btn hcx-btn--secondary" data-action="edit-b">Edit Plan B amounts</button>
+                <button type="button" class="hcx-btn hcx-btn--quiet" data-action="reset">Start over</button>
+              </div>
+            </div>
+
+            <details class="hcx-more" data-more>
+              <summary>Show the chart: where each year's cost comes from</summary>
+              <figure class="hcx-chart">
+                <figcaption>
+                  <span class="hcx-legend"><span class="hcx-swatch hcx-swatch--premium" aria-hidden="true"></span>Premiums <span class="hcx-swatch hcx-swatch--oop" aria-hidden="true"></span>Your care costs</span>
+                </figcaption>
+                <div id="hcx-chart-bars" aria-hidden="true"></div>
+                <p class="hcx-hint">The same numbers are in the table.</p>
+              </figure>
+            </details>
+
+            <details class="hcx-more" data-more>
+              <summary>Show the table: cost breakdown by level of care</summary>
+              <div class="hcx-table-scroll" role="region" aria-labelledby="hcx-table-caption" tabindex="0">
+                <table class="hcx-table" role="table">
+                  <caption id="hcx-table-caption">Cost breakdown by level of care</caption>
+                  <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Level of care</th><th scope="col" role="columnheader">Plan</th><th scope="col" role="columnheader">Premiums</th><th scope="col" role="columnheader">Care costs</th><th scope="col" role="columnheader">Total</th></tr></thead>
+                  <tbody id="hcx-table-body" role="rowgroup"></tbody>
+                </table>
+              </div>
+            </details>
+
+            <p class="hcx-muted">Want help reading real plan options? <a href="https://healthcoveragexperts.com/contact/">Contact Health Coverage Xperts</a>.</p>
+          </section>
+        </form>
+
+        <!-- Optional help, available on every step -->
+        <section class="hcx-help" aria-labelledby="hcx-help-h">
+          <h2 id="hcx-help-h">Help and explanations</h2>
+          <details id="hcx-help-estimate">
+            <summary>How to estimate low, moderate and high use</summary>
+            <div class="hcx-details-body">
+              <p>Each estimate is what you think you'd pay yourself in a year for care under that plan: deductible, copays, coinsurance, prescriptions and anything the plan doesn't cover. Leave premiums out. The calculator adds those.</p>
+              <ul>
+                <li>Start from the plan's costs for the care you expect. Its Summary of Benefits and Coverage usually lists the deductible, copays, coinsurance and drug costs.</li>
+                <li>Last year's bills or explanation-of-benefits statements show how much care you tend to use.</li>
+                <li>For covered in-network care, the plan's out-of-pocket limit is the most you'd pay, so a high-use estimate is often close to it. Add any costs for care the plan doesn't cover, or out-of-network care, on top.</li>
+                <li>Enter 0 if you expect no costs at that level.</li>
+              </ul>
+              <p><strong>Hypothetical example, made-up numbers:</strong> a plan with a $30 doctor visit copay, $15 generic drug copay, $3,000 deductible, 20% coinsurance after the deductible and an $8,000 out-of-pocket limit.</p>
+              <ul>
+                <li><strong>Low use, about $240:</strong> two sick visits ($60) and a monthly generic prescription ($180).</li>
+                <li><strong>Moderate use, about $1,620:</strong> the low-use care, two more visits ($60), and an MRI with a $1,320 allowed amount paid toward the deductible.</li>
+                <li><strong>High use, about $8,000:</strong> a hospital stay with a $40,000 allowed amount. The $3,000 deductible plus 20% of the rest would be $10,400, but covered in-network costs stop at the $8,000 limit.</li>
+              </ul>
+              <p>Real plans differ in what counts toward the deductible and the limit, so check the plan's documents. Source: <a href="https://www.healthcare.gov/choose-a-plan/your-total-costs/">HealthCare.gov: Your total costs for health care</a>.</p>
+            </div>
+          </details>
+          <details>
+            <summary>What the out-of-pocket limit doesn't cover</summary>
+            <div class="hcx-details-body">
+              <p>The out-of-pocket limit caps what you pay for covered, in-network care in a plan year. It doesn't include monthly premiums, services the plan doesn't cover, out-of-network care, or charges above a service's allowed amount. So a year's total cost can be well above the limit, and premiums are always added on top.</p>
+              <p>Each plan sets its own limit; check the plan's documents. For Marketplace plans, HealthCare.gov publishes the highest limit allowed each year: <a href="https://www.healthcare.gov/glossary/out-of-pocket-maximum-limit/">HealthCare.gov: Out-of-pocket maximum/limit</a>. Other kinds of coverage have different rules.</p>
+            </div>
+          </details>
+          <details>
+            <summary>Insurance words explained</summary>
+            <div class="hcx-details-body">
+              <dl class="hcx-terms">
+                <dt>Premium</dt><dd>The amount you pay for your health insurance every month, whether or not you use care. <a href="https://www.healthcare.gov/glossary/premium/">HealthCare.gov: Premium</a></dd>
+                <dt>Deductible</dt><dd>What you pay for covered services before your plan starts to pay. With a $2,000 deductible, you pay the first $2,000 of covered services. Some services, such as many preventive visits, may be covered before you meet it. <a href="https://www.healthcare.gov/glossary/deductible/">HealthCare.gov: Deductible</a></dd>
+                <dt>Copayment</dt><dd>A fixed amount, such as $20, that you pay for a covered service. <a href="https://www.healthcare.gov/glossary/co-payment/">HealthCare.gov: Copayment</a></dd>
+                <dt>Coinsurance</dt><dd>Your share of a covered service's cost as a percentage, such as 20%, usually after you meet your deductible. <a href="https://www.healthcare.gov/glossary/co-insurance/">HealthCare.gov: Coinsurance</a></dd>
+                <dt>Out-of-pocket costs</dt><dd>Medical costs insurance doesn't pay back: deductibles, copays and coinsurance for covered care, plus everything for services that aren't covered. <a href="https://www.healthcare.gov/glossary/out-of-pocket-costs/">HealthCare.gov: Out-of-pocket costs</a></dd>
+                <dt>Out-of-pocket maximum (limit)</dt><dd>The most you pay for covered services in a plan year. After you reach it, the plan pays 100% of covered in-network benefits. Premiums and noncovered services don't count toward it. <a href="https://www.healthcare.gov/glossary/out-of-pocket-maximum-limit/">HealthCare.gov: Out-of-pocket maximum/limit</a></dd>
+                <dt>Excluded (noncovered) services</dt><dd>Care your plan doesn't pay for. You pay the full cost, and it doesn't count toward your out-of-pocket limit. <a href="https://www.healthcare.gov/glossary/excluded-services/">HealthCare.gov: Excluded services</a></dd>
+              </dl>
+            </div>
+          </details>
+          <details>
+            <summary>What this tool does not do</summary>
+            <div class="hcx-details-body">
+              <p>It doesn't check eligibility, quote real premiums, apply savings or tax credits, give Medicare advice or pick a plan for you. Results depend on the numbers you enter. Actual costs depend on the plan's terms, the care you use and where you get it. Results are estimates, not guarantees of savings or approval.</p>
+              <p>The calculator works inside your browser. It doesn't save your amounts or send them anywhere, and closing or refreshing the page clears them. Like most websites, the site hosting this page may count visits; see the <a href="https://healthcoveragexperts.com/privacy/">HCX privacy notice</a>.</p>
+            </div>
+          </details>
+        </section>
+
+        <aside class="hcx-disclosure" aria-label="Disclosures">
+          <p>Insurance plans available through HealthMarkets. Salman Mansoor is a licensed HealthMarkets agent. <a href="https://healthcoveragexperts.com/disclosures/">Licenses and disclosures</a> · <a href="https://healthcoveragexperts.com/disclosures/#healthmarkets">About our HealthMarkets affiliation</a></p>
+          <p>For educational purposes only. Not insurance advice, a quote or an offer of coverage. Not connected with or endorsed by the U.S. government, HealthCare.gov or the federal Medicare program. Definitions adapted from the <a href="https://www.healthcare.gov/glossary/">HealthCare.gov Glossary</a>.</p>
+        </aside>
+
+        <dialog class="hcx-dialog" id="hcx-confirm" aria-labelledby="hcx-confirm-h" aria-describedby="hcx-confirm-text">
+          <h2 id="hcx-confirm-h"></h2>
+          <p id="hcx-confirm-text"></p>
+          <div class="hcx-actions">
+            <button type="button" class="hcx-btn hcx-btn--secondary" value="cancel" autofocus>Cancel</button>
+            <button type="button" class="hcx-btn" value="confirm"></button>
+          </div>
+        </dialog>
+      </div>
     </div>
-    <p id="sample-note" class="note sample" hidden><strong>Sample data:</strong> hypothetical numbers, not real plans, quotes or prices.</p>
-
-    <p class="note">Required: monthly premium and all three yearly estimates for both plans. Enter 0 if there is none.</p>
-    <form id="form" class="plans" novalidate>
-      <!-- Plan fieldsets are identical. app.js reads them by data-plan. -->
-      <fieldset class="plan" data-plan="a">
-        <legend><input class="plan-name" name="name" value="Plan A" aria-label="Name of first plan" maxlength="40"></legend>
-        <h2 class="group">Premium</h2>
-        <label>Monthly premium <span class="money"><input name="monthlyPremium" inputmode="decimal" autocomplete="off" required></span></label>
-        <p class="derived">Annual premium: <output data-out="annual">$0</output></p>
-        <h2 class="group">For reference <span class="hint">(optional, not added to totals)</span></h2>
-        <div class="row">
-          <label>Deductible <span class="money"><input name="deductible" inputmode="decimal" autocomplete="off"></span></label>
-          <label>Out-of-pocket limit <span class="money"><input name="oopLimit" inputmode="decimal" autocomplete="off"></span></label>
-        </div>
-        <h2 class="group">Your estimated yearly out-of-pocket costs <span class="hint">(<a href="#estimate-h">how to estimate</a>)</span></h2>
-        <div class="row three">
-          <label>Low use <span class="money"><input name="low" inputmode="decimal" autocomplete="off" required></span></label>
-          <label>Moderate use <span class="money"><input name="moderate" inputmode="decimal" autocomplete="off" required></span></label>
-          <label>High use <span class="money"><input name="high" inputmode="decimal" autocomplete="off" required></span></label>
-        </div>
-      </fieldset>
-
-      <fieldset class="plan" data-plan="b">
-        <legend><input class="plan-name" name="name" value="Plan B" aria-label="Name of second plan" maxlength="40"></legend>
-        <h2 class="group">Premium</h2>
-        <label>Monthly premium <span class="money"><input name="monthlyPremium" inputmode="decimal" autocomplete="off" required></span></label>
-        <p class="derived">Annual premium: <output data-out="annual">$0</output></p>
-        <h2 class="group">For reference <span class="hint">(optional, not added to totals)</span></h2>
-        <div class="row">
-          <label>Deductible <span class="money"><input name="deductible" inputmode="decimal" autocomplete="off"></span></label>
-          <label>Out-of-pocket limit <span class="money"><input name="oopLimit" inputmode="decimal" autocomplete="off"></span></label>
-        </div>
-        <h2 class="group">Your estimated yearly out-of-pocket costs <span class="hint">(<a href="#estimate-h">how to estimate</a>)</span></h2>
-        <div class="row three">
-          <label>Low use <span class="money"><input name="low" inputmode="decimal" autocomplete="off" required></span></label>
-          <label>Moderate use <span class="money"><input name="moderate" inputmode="decimal" autocomplete="off" required></span></label>
-          <label>High use <span class="money"><input name="high" inputmode="decimal" autocomplete="off" required></span></label>
-        </div>
-      </fieldset>
-    </form>
-    <p class="note">Out-of-pocket estimates should include your deductible, copays and coinsurance for the year. The calculator adds 12 × monthly premium to that estimate. It does not add the deductible again.</p>
-
-    <section aria-labelledby="results-h" class="results">
-      <h2 id="results-h">Estimated annual totals</h2>
-      <p id="status" role="status" class="msg empty"></p>
-      <div id="messages"></div>
-      <div id="output" hidden>
-      <div id="cards" class="cards"></div>
-
-      <figure class="chart-wrap">
-        <figcaption>
-          <span>Annual cost breakdown</span>
-          <span class="legend"><i class="sw premium"></i>Premiums <i class="sw oop"></i>Out-of-pocket</span>
-        </figcaption>
-        <div id="chart" class="chart" aria-hidden="true"></div>
-      </figure>
-
-      <div class="table-scroll" role="region" aria-label="Cost breakdown table" tabindex="0">
-      <table class="breakdown">
-        <caption class="sr-only">Annual cost breakdown by usage level</caption>
-        <thead><tr><th scope="col">Usage</th><th scope="col">Plan</th><th scope="col">Premiums</th><th scope="col">Out-of-pocket</th><th scope="col">Total</th></tr></thead>
-        <tbody id="table"></tbody>
-      </table>
-      </div>
-      </div>
-    </section>
-
-    <section aria-labelledby="estimate-h" class="explain">
-      <h2 id="estimate-h">How to estimate low, moderate and high use</h2>
-      <p>Each estimate is what you think you would pay yourself in a year for care under that plan: deductible, copays, coinsurance, prescriptions and anything the plan doesn't cover. Don't include premiums. The calculator adds those.</p>
-      <ul>
-        <li>Start from the plan's costs for the care you expect: its deductible, copays, coinsurance and drug costs, often listed in its Summary of Benefits and Coverage.</li>
-        <li>Last year's bills or explanation-of-benefits statements are a useful guide to how much care you use.</li>
-        <li>For covered in-network care, the plan's out-of-pocket limit is the most you'd pay. A high-use estimate is often close to it. Add any noncovered or out-of-network costs you expect on top.</li>
-        <li>Enter 0 if you expect no costs in a scenario.</li>
-      </ul>
-      <details>
-        <summary>See a hypothetical example</summary>
-        <p><strong>Hypothetical plan, made-up numbers:</strong> $30 doctor visit copay, $15 generic drug copay, $3,000 deductible, 20% coinsurance after the deductible, $8,000 out-of-pocket limit.</p>
-        <ul>
-          <li><strong>Low use, about $240:</strong> two sick visits ($60) and a monthly generic prescription ($180).</li>
-          <li><strong>Moderate use, about $1,620:</strong> the low-use care, two more visits ($60), and an MRI with a $1,320 allowed amount paid toward the deductible.</li>
-          <li><strong>High use, about $8,000:</strong> a hospital stay with a $40,000 allowed amount. The $3,000 deductible plus 20% of the rest would be $10,400, but covered in-network costs stop at the $8,000 limit.</li>
-        </ul>
-        <p>Real plans differ in what counts toward the deductible and limit. Check the plan's documents. Source: <a href="https://www.healthcare.gov/choose-a-plan/your-total-costs/">HealthCare.gov: Your total costs for health care</a>.</p>
-      </details>
-    </section>
-
-    <section aria-labelledby="oop-h" class="explain">
-      <h2 id="oop-h">What the out-of-pocket limit does not cover</h2>
-      <p>The out-of-pocket limit caps what you pay for covered, in-network care in a plan year. It does <strong>not</strong> include your monthly premiums, services your plan doesn't cover, out-of-network care, or charges above a service's allowed amount. So your total yearly cost can be well above the limit, and premiums are always added on top.</p>
-      <p>For Marketplace plans, HealthCare.gov lists the limit as no more than $10,600 for an individual or $21,200 for a family in 2026, and $12,000 or $24,000 in 2027. Your plan's limit may be lower.</p>
-    </section>
-
-    <section aria-labelledby="terms-h" class="explain">
-      <h2 id="terms-h">Insurance terms</h2>
-      <details><summary>Premium</summary><p>The amount you pay for your health insurance every month. You usually pay it whether or not you use care. <a href="https://www.healthcare.gov/glossary/premium/">HealthCare.gov: Premium</a></p></details>
-      <details><summary>Deductible</summary><p>What you pay for covered services before your plan starts to pay. With a $2,000 deductible, you pay the first $2,000 of covered services. Some services, such as many preventive visits, may be covered before you meet it. <a href="https://www.healthcare.gov/glossary/deductible/">HealthCare.gov: Deductible</a></p></details>
-      <details><summary>Copayment</summary><p>A fixed amount, such as $20, that you pay for a covered service. <a href="https://www.healthcare.gov/glossary/co-payment/">HealthCare.gov: Copayment</a></p></details>
-      <details><summary>Coinsurance</summary><p>Your share of a covered service's cost as a percentage, such as 20%, usually after you meet your deductible. <a href="https://www.healthcare.gov/glossary/co-insurance/">HealthCare.gov: Coinsurance</a></p></details>
-      <details><summary>Out-of-pocket costs</summary><p>Medical costs insurance doesn't pay back: deductibles, copays and coinsurance for covered care, plus everything for services that aren't covered. <a href="https://www.healthcare.gov/glossary/out-of-pocket-costs/">HealthCare.gov: Out-of-pocket costs</a></p></details>
-      <details><summary>Out-of-pocket maximum (limit)</summary><p>The most you pay for covered services in a plan year. After you reach it, the plan pays 100% of covered in-network benefits. Premiums and noncovered services don't count toward it. <a href="https://www.healthcare.gov/glossary/out-of-pocket-maximum-limit/">HealthCare.gov: Out-of-pocket maximum/limit</a></p></details>
-      <details><summary>Excluded (noncovered) services</summary><p>Care your plan doesn't pay for. You pay the full cost, and it doesn't count toward your out-of-pocket limit. <a href="https://www.healthcare.gov/glossary/excluded-services/">HealthCare.gov: Excluded services</a></p></details>
-    </section>
-
-    <section aria-labelledby="limits-h" class="explain">
-      <h2 id="limits-h">What this tool does not do</h2>
-      <p>It does not check eligibility, quote real premiums, apply savings or tax credits, or pick the best plan for you. Results depend on the numbers you enter. Actual costs depend on the plan's terms, the care you use and where you get it. Results are estimates, not guarantees of savings or approval.</p>
-      <p>Want help reading real plan options? <a href="https://healthcoveragexperts.com/contact/">Talk with Health Coverage Xperts</a>.</p>
-    </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap">
-      <p>Built by <a href="https://healthcoveragexperts.com/">Health Coverage Xperts</a>. Salman Mansoor is a licensed HealthMarkets agent. Insurance plans available through HealthMarkets. <a href="https://healthcoveragexperts.com/disclosures/">Licenses and disclosures</a>.</p>
-      <p>For educational purposes only. Not insurance advice, a quote or an offer of coverage. Not connected with or endorsed by the U.S. government or HealthCare.gov. Definitions adapted from the <a href="https://www.healthcare.gov/glossary/">HealthCare.gov Glossary</a>.</p>
+  <footer class="hcx-footer hcx-on-dark hcx-scope site-footer">
+    <div class="hcx-wrap">
+      <div class="footer-top">
+        <a class="hcx-brand" href="https://healthcoveragexperts.com/">
+          <img class="hcx-brand-mark" src="assets/hcx-logo-mark.svg" alt="" width="46" height="46">
+          <span class="hcx-brand-text"><span class="hcx-brand-topline">Health Coverage</span> <span class="hcx-brand-name">Xperts<span class="hcx-brand-period">.</span></span></span>
+          <span class="hcx-brand-legal">Thrifty Insurance Services Inc.<span class="hcx-sr"> (home page)</span></span>
+        </a>
+        <div>
+          <p><strong>HCX Insurance Cost Explorer</strong> is a free educational tool from <a href="https://healthcoveragexperts.com/">Health Coverage Xperts</a>. Questions? <a href="https://healthcoveragexperts.com/contact/">Contact HCX</a>.</p>
+          <p><a href="https://healthcoveragexperts.com/disclosures/">Licenses and disclosures</a> · <a href="https://healthcoveragexperts.com/privacy/">Privacy</a></p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 Thrifty Insurance Services Inc.</p>
+      </div>
     </div>
   </footer>
 
   <script src="js/calc.js"></script>
+  <script src="js/summary.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
