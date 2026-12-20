@@ -1,0 +1,12 @@
+{
+  "name": "health-insurance-cost-calculator",
+  "version": "1.0.0",
+  "description": "HCX Insurance Cost Explorer: an educational, client-side tool for comparing hypothetical health insurance costs.",
+  "private": true,
+  "license": "MIT",
+  "author": "Health Coverage Xperts (https://healthcoveragexperts.com/)",
+  "scripts": {
+    "test": "node --test tests/",
+    "start": "python3 -m http.server 8080"
+  }
+}

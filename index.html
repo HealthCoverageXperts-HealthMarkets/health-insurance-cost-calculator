@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Health Insurance Cost Comparison Calculator | Health Coverage Xperts</title>
+  <meta name="description" content="Compare two health insurance plans side by side. Enter premiums and your own out-of-pocket estimates for low, moderate and high use to see estimated annual totals. Free educational tool.">
+  <meta name="theme-color" content="#003c71">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "HCX Insurance Cost Explorer",
+    "applicationCategory": "FinanceApplication",
+    "operatingSystem": "Any",
+    "isAccessibleForFree": true,
+    "description": "Educational calculator that compares the estimated annual cost of two hypothetical health insurance plans across low, moderate and high healthcare use.",
+    "publisher": { "@type": "Organization", "name": "Health Coverage Xperts", "url": "https://healthcoveragexperts.com/" }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to calculator</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="https://healthcoveragexperts.com/">Health Coverage<b>Xperts</b></a>
+      <span class="tag">Insurance Cost Explorer</span>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="intro">
+      <h1>Compare health insurance costs for a year</h1>
+      <p>Enter two plans and your own cost estimates. See what a low, moderate or high-use year could cost in total. For education only. Your numbers stay in your browser.</p>
+    </section>
+
+    <div class="toolbar" role="group" aria-label="Calculator actions">
+      <button type="button" id="sample" class="btn">Load sample data</button>
+      <button type="button" id="reset" class="btn btn-ghost">Reset</button>
+      <button type="button" id="download" class="btn btn-ghost" disabled>Download summary</button>
+    </div>
+    <p id="sample-note" class="note sample" hidden><strong>Sample data:</strong> hypothetical numbers, not real plans, quotes or prices.</p>
+
+    <form id="form" class="plans" novalidate>
+      <!-- Plan fieldsets are identical. app.js reads them by data-plan. -->
+      <fieldset class="plan" data-plan="a">
+        <legend><input class="plan-name" name="name" value="Plan A" aria-label="Name of first plan" maxlength="40"></legend>
+        <h2 class="group">Premium</h2>
+        <label>Monthly premium <span class="money"><input name="monthlyPremium" inputmode="decimal" autocomplete="off"></span></label>
+        <p class="derived">Annual premium: <output data-out="annual">$0</output></p>
+        <h2 class="group">For reference <span class="hint">(not added to totals)</span></h2>
+        <div class="row">
+          <label>Deductible <span class="money"><input name="deductible" inputmode="decimal" autocomplete="off"></span></label>
+          <label>Out-of-pocket limit <span class="money"><input name="oopLimit" inputmode="decimal" autocomplete="off"></span></label>
+        </div>
+        <h2 class="group">Your estimated yearly out-of-pocket costs</h2>
+        <div class="row three">
+          <label>Low use <span class="money"><input name="low" inputmode="decimal" autocomplete="off"></span></label>
+          <label>Moderate use <span class="money"><input name="moderate" inputmode="decimal" autocomplete="off"></span></label>
+          <label>High use <span class="money"><input name="high" inputmode="decimal" autocomplete="off"></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="plan" data-plan="b">
+        <legend><input class="plan-name" name="name" value="Plan B" aria-label="Name of second plan" maxlength="40"></legend>
+        <h2 class="group">Premium</h2>
+        <label>Monthly premium <span class="money"><input name="monthlyPremium" inputmode="decimal" autocomplete="off"></span></label>
+        <p class="derived">Annual premium: <output data-out="annual">$0</output></p>
+        <h2 class="group">For reference <span class="hint">(not added to totals)</span></h2>
+        <div class="row">
+          <label>Deductible <span class="money"><input name="deductible" inputmode="decimal" autocomplete="off"></span></label>
+          <label>Out-of-pocket limit <span class="money"><input name="oopLimit" inputmode="decimal" autocomplete="off"></span></label>
+        </div>
+        <h2 class="group">Your estimated yearly out-of-pocket costs</h2>
+        <div class="row three">
+          <label>Low use <span class="money"><input name="low" inputmode="decimal" autocomplete="off"></span></label>
+          <label>Moderate use <span class="money"><input name="moderate" inputmode="decimal" autocomplete="off"></span></label>
+          <label>High use <span class="money"><input name="high" inputmode="decimal" autocomplete="off"></span></label>
+        </div>
+      </fieldset>
+    </form>
+    <p class="note">Out-of-pocket estimates should include your deductible, copays and coinsurance for the year. The calculator adds 12 × monthly premium to that estimate. It does not add the deductible again.</p>
+
+    <section aria-labelledby="results-h" class="results">
+      <h2 id="results-h">Estimated annual totals</h2>
+      <div id="messages" aria-live="polite"></div>
+      <div id="cards" class="cards"></div>
+
+      <figure class="chart-wrap">
+        <figcaption>
+          <span>Annual cost breakdown</span>
+          <span class="legend"><i class="sw premium"></i>Premiums <i class="sw oop"></i>Out-of-pocket</span>
+        </figcaption>
+        <div id="chart" class="chart" aria-hidden="true"></div>
+      </figure>
+
+      <table class="breakdown">
+        <caption class="sr-only">Annual cost breakdown by usage level</caption>
+        <thead><tr><th scope="col">Usage</th><th scope="col">Plan</th><th scope="col">Premiums</th><th scope="col">Out-of-pocket</th><th scope="col">Total</th></tr></thead>
+        <tbody id="table"></tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="oop-h" class="explain">
+      <h2 id="oop-h">What the out-of-pocket limit does not cover</h2>
+      <p>The out-of-pocket limit caps what you pay for covered, in-network care in a plan year. It does <strong>not</strong> include your monthly premiums, services your plan doesn't cover, out-of-network care, or charges above a service's allowed amount. So your total yearly cost can be well above the limit, and premiums are always added on top.</p>
+      <p>For Marketplace plans, HealthCare.gov lists the limit as no more than $10,600 for an individual or $21,200 for a family in 2026, and $12,000 or $24,000 in 2027. Your plan's limit may be lower.</p>
+    </section>
+
+    <section aria-labelledby="terms-h" class="explain">
+      <h2 id="terms-h">Insurance terms</h2>
+      <details><summary>Premium</summary><p>The amount you pay for your health insurance every month. You usually pay it whether or not you use care. <a href="https://www.healthcare.gov/glossary/premium/">HealthCare.gov: Premium</a></p></details>
+      <details><summary>Deductible</summary><p>What you pay for covered services before your plan starts to pay. With a $2,000 deductible, you pay the first $2,000 of covered services. Some services, such as many preventive visits, may be covered before you meet it. <a href="https://www.healthcare.gov/glossary/deductible/">HealthCare.gov: Deductible</a></p></details>
+      <details><summary>Copayment</summary><p>A fixed amount, such as $20, that you pay for a covered service. <a href="https://www.healthcare.gov/glossary/co-payment/">HealthCare.gov: Copayment</a></p></details>
+      <details><summary>Coinsurance</summary><p>Your share of a covered service's cost as a percentage, such as 20%, usually after you meet your deductible. <a href="https://www.healthcare.gov/glossary/co-insurance/">HealthCare.gov: Coinsurance</a></p></details>
+      <details><summary>Out-of-pocket costs</summary><p>Medical costs insurance doesn't pay back: deductibles, copays and coinsurance for covered care, plus everything for services that aren't covered. <a href="https://www.healthcare.gov/glossary/out-of-pocket-costs/">HealthCare.gov: Out-of-pocket costs</a></p></details>
+      <details><summary>Out-of-pocket maximum (limit)</summary><p>The most you pay for covered services in a plan year. After you reach it, the plan pays 100% of covered in-network benefits. Premiums and noncovered services don't count toward it. <a href="https://www.healthcare.gov/glossary/out-of-pocket-maximum-limit/">HealthCare.gov: Out-of-pocket maximum/limit</a></p></details>
+      <details><summary>Excluded (noncovered) services</summary><p>Care your plan doesn't pay for. You pay the full cost, and it doesn't count toward your out-of-pocket limit. <a href="https://www.healthcare.gov/glossary/excluded-services/">HealthCare.gov: Excluded services</a></p></details>
+    </section>
+
+    <section aria-labelledby="limits-h" class="explain">
+      <h2 id="limits-h">What this tool does not do</h2>
+      <p>It does not check eligibility, quote real premiums, apply savings or tax credits, or pick the best plan for you. Results depend on the numbers you enter. Actual costs depend on the plan's terms, the care you use and where you get it. Results are estimates, not guarantees of savings or approval.</p>
+      <p>Want help reading real plan options? <a href="https://healthcoveragexperts.com/contact/">Talk with Health Coverage Xperts</a>.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Built by <a href="https://healthcoveragexperts.com/">Health Coverage Xperts</a>. Salman Mansoor is a licensed HealthMarkets agent. Insurance plans available through HealthMarkets. <a href="https://healthcoveragexperts.com/disclosures/">Licenses and disclosures</a>.</p>
+      <p>For educational purposes only. Not insurance advice, a quote or an offer of coverage. Not connected with or endorsed by the U.S. government or HealthCare.gov. Definitions adapted from the <a href="https://www.healthcare.gov/glossary/">HealthCare.gov Glossary</a>.</p>
+    </div>
+  </footer>
+
+  <script src="js/calc.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
